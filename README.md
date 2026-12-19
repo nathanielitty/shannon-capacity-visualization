@@ -71,7 +71,13 @@ npm run e2e
 
 The tests check every catalog witness, compare the encoding with exhaustive assignments on a small graph, reject corrupted proofs and exercise the production build in Chromium. To add a construction, register it in [the catalog](src/data/catalog.ts), add coordinates under [public/constructions](public/constructions) and document the source and reuse terms in [credits.txt](public/constructions/credits.txt).
 
-The production build is a static site in `dist/`. The checks workflow runs on pushes and pull requests. Publishing is a separate manual workflow that requires GitHub Pages configured for GitHub Actions.
+## Deployment
+
+For Cloudflare Pages, build the `main` branch with `npm run build` and publish `dist/`. Include `_headers` and the hidden `.well-known/` directory. GitHub Checks runs on pushes and pull requests. The separate GitHub Pages workflow only runs manually.
+
+The [Cloudflare headers](public/_headers) allow the inline theme script in [index.html](index.html) by its SHA-256 hash. Update the hash if the script changes, including whitespace. The browser tests run with the same policy.
+
+After deployment, check that `/robots.txt` and `/.well-known/security.txt` return plain text. Confirm the [private reporting link](SECURITY.md) works before renewing the [security contact](public/.well-known/security.txt) each year.
 
 ## Research and data
 

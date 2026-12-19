@@ -1,0 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-ypsNpCJcOIoxhpl6T6b9yBE2azQNdeGXMYiHlmM+1fg='; worker-src 'self'; img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+
+/.well-known/security.txt
+  Content-Type: text/plain; charset=utf-8
