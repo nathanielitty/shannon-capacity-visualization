@@ -4,6 +4,9 @@ import type { Vertex } from '../math/cycles'
 import { type Graph, vertexLabel } from './Controls'
 import { count, Modal } from './common'
 
+// Discrete steps keep the labels legible, including the middle of the scale.
+const countColors = ['#f4efe9', '#f0d6c7', '#eab399', '#dd8a69', '#b64329', '#94301e', '#702215']
+
 export type Pair = { row: number; col: number }
 export function PairCounts({
   vertices,
@@ -72,6 +75,7 @@ export function PairCounts({
               {labels.map((x) => {
                 const value = cells[y * n + x]
                 const strength = max === min ? Number(max > 0) : (value - min) / (max - min)
+                const tone = Math.round(strength * (countColors.length - 1))
                 return (
                   <button
                     key={x}
@@ -79,8 +83,8 @@ export function PairCounts({
                     aria-label={'Row ' + y + ', column ' + x + ', ' + value + ' words'}
                     onClick={() => choose({ row: y, col: x })}
                     style={{
-                      backgroundColor: 'rgba(176,49,24,' + (0.055 + strength * 0.94) + ')',
-                      color: strength > 0.65 ? 'white' : '#160a04',
+                      backgroundColor: countColors[tone],
+                      color: tone >= 4 ? 'white' : 'var(--text)',
                     }}
                   >
                     {value}
@@ -93,9 +97,19 @@ export function PairCounts({
       </div>
       <div className="list-nav">
         <span>{count(vertices.length)} words</span>
-        {count(min)}
-        <i className="ramp" />
-        {count(max)}
+        {min === max ? (
+          <span>{count(min)} per cell</span>
+        ) : (
+          <>
+            {count(min)}
+            <span className="ramp" aria-hidden="true">
+              {countColors.map((backgroundColor) => (
+                <i key={backgroundColor} style={{ backgroundColor }} />
+              ))}
+            </span>
+            {count(max)}
+          </>
+        )}
       </div>
     </>
   )

@@ -63,7 +63,7 @@ function EdgeClause({ n, d }: Pick<Problem, 'n' | 'd'>) {
         })}
       </div>
       <figcaption className="sat-clause-state" role="status">
-        {conflict ? <X size={15} /> : <Check size={15} />}
+        {conflict ? <X /> : <Check />}
         {conflict ? 'Both ends are selected. The clause fails.' : 'Edge clause satisfied'}
       </figcaption>
     </figure>
@@ -113,7 +113,7 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<SatLabProps, 
   return (
     <div className="sat-outcome" data-result={result.status}>
       <h3>
-        <Icon size={19} />
+        <Icon />
         {title}
       </h3>
       <p>{explain(problem, result)}</p>
@@ -121,7 +121,7 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<SatLabProps, 
         <div className="sat-actions">
           {result.status === 'sat' && (
             <button className="btn" onClick={() => onOpen(n, d, result.vertices)}>
-              Open in Explorer <ArrowUpRight size={15} />
+              Open in Explorer <ArrowUpRight />
             </button>
           )}
           <button
@@ -133,7 +133,7 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<SatLabProps, 
               )
             }
           >
-            <Download size={15} /> Save {result.status === 'sat' ? 'witness' : 'proof'}
+            <Download /> Save {result.status === 'sat' ? 'witness' : 'proof'}
           </button>
         </div>
       )}
@@ -235,10 +235,6 @@ export default function SatLab(props: SatLabProps) {
   return (
     <main className="page sat-page">
       <h1>SAT Lab</h1>
-      <p className="lede">
-        Can you choose at least <span className="math">k</span> vertices without taking both ends of
-        an edge?
-      </p>
 
       <div className="sat-layout">
         <section className="sat-problem">
@@ -248,7 +244,10 @@ export default function SatLab(props: SatLabProps) {
               if (valid && !busy) void run()
             }}
           >
-            <h2>Decision problem</h2>
+            <h2>Independent set</h2>
+            <p>
+              Can you choose at least <i className="math">k</i> vertices with no edges between them?
+            </p>
             <div className="sat-controls">
               <label>
                 Cycle length
@@ -318,7 +317,7 @@ export default function SatLab(props: SatLabProps) {
                 disabled={busy}
                 onClick={() => upload.current?.click()}
               >
-                <FileUp size={16} /> Load result
+                <FileUp /> Load result
               </button>
               <input
                 ref={upload}
@@ -387,7 +386,7 @@ export default function SatLab(props: SatLabProps) {
                 disabled={!stats.allowed || busy}
                 onClick={() => downloadText(`c${n}-${d}-k${k}.cnf`, encode(n, d, k, pinned).cnf)}
               >
-                <Download size={16} /> Download DIMACS CNF
+                <Download /> Download DIMACS CNF
               </button>
               {stats.reason && <p className="sat-limit">{stats.reason}</p>}
             </>

@@ -1,8 +1,8 @@
 import { rotation, type Scene, type Camera } from './geometry'
 
 const paper = '#faf9f5'
-const ink = '#292822'
-const accent = '#c63e24'
+const ink = '#24211d'
+const accent = '#bc3b21'
 const muted = '#77756f'
 
 export type ScreenPoint = {

@@ -179,6 +179,9 @@ test('keeps the complete square and keyboard wrap on the large cycle', async ({ 
   await expect(page.locator('.cell-targets button')).toHaveCount(225)
   await expect(page.locator('.cell-targets [aria-label^="Inspect box"]')).toHaveCount(208)
   await expect(page.locator('.packing-key')).toContainText('17 empty cells')
+  await page.setViewportSize({ width: 901, height: 800 })
+  const packing = page.locator('.packing')
+  await expect.poll(() => packing.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   const cells = page.locator('.cell-targets button')
   await cells.first().press('ArrowUp')
   await expect(cells.nth(210)).toBeFocused()
@@ -205,4 +208,35 @@ test('changes pair axes and follows a cell to a specific section in power four',
   await slice.press('Enter')
   await button(page, 'Next slice').click()
   await expect(slice).toHaveValue('2')
+})
+
+test('shows each word in its own layer preview and retains keyboard focus when switching layers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('/')
+  const layers = page.getByRole('group', { name: 'Word layers' })
+  await expect(layers.locator('circle')).toHaveCount(33)
+  const previews = await layers.getByRole('button').evaluateAll((elements) =>
+    elements.map((el) => ({
+      row: el.getBoundingClientRect().top,
+      size: el.querySelectorAll('circle').length,
+    })),
+  )
+  expect(new Set(previews.map((p) => p.row)).size).toBe(1)
+  expect(previews.map((p) => p.size)).toEqual([3, 4, 6, 3, 7, 3, 7])
+  const layer = button(page, 'Layer 0, 3 words')
+  await layer.press('Enter')
+  await expect(layer).toBeFocused()
+  await expect(layer).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.paper-vertices .member')).toHaveCount(3)
+  await expect(page.locator('.paper-table button')).toHaveCount(12)
+})
+
+test('reports the same lower bound in Explorer and Bounds', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.interval span')).toHaveText(['3', '3.1', '3.2', '3.3', '3.4'])
+  const bound = await page.locator('.comparison strong').first().innerText()
+  await button(page, 'How bounds work').click()
+  await expect(button(page, 'Open power 3').locator('.bound-value')).toHaveText(bound)
 })

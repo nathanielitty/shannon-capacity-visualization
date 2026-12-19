@@ -128,13 +128,13 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
             disabled={busy}
             onClick={() => picker.current?.click()}
           >
-            <FolderOpen size={15} aria-hidden="true" />
+            <FolderOpen aria-hidden="true" />
             {file ? 'Change file' : 'Choose file'}
           </button>
         </div>
         {file ? (
           <div className="import-file">
-            <FileText size={20} aria-hidden="true" />
+            <FileText aria-hidden="true" />
             <span>{file.name}</span>
             <button
               type="button"
@@ -146,7 +146,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
                 setError('')
               }}
             >
-              <X size={16} aria-hidden="true" />
+              <X aria-hidden="true" />
             </button>
           </div>
         ) : (
@@ -166,7 +166,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
       </div>
       {error && (
         <div role="alert" className="import-error">
-          <AlertCircle aria-hidden="true" size={16} />
+          <AlertCircle aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}

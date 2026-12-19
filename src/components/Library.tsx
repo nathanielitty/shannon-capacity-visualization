@@ -42,23 +42,14 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
   return (
     <main className="page catalog-page">
       <div className="library-head">
-        <div>
-          <h1>Constructions</h1>
-          <p className="lede">
-            Explore verified independent sets, including{' '}
-            <button className="paper-link" onClick={() => load(7, 10)}>
-              134,753 words in the tenth power of C₇
-            </button>{' '}
-            from Itty, Rosin, Carstensen and Reichman.
-          </p>
-        </div>
+        <h1>Constructions</h1>
         <button className="btn primary" onClick={onImport}>
           <Upload /> Import construction
         </button>
       </div>
       <div className="filter-row">
         <CycleFilter n={n} select={setN} all />
-        <span aria-live="polite">{entries.length} constructions</span>
+        <span aria-live="polite">{entries.length} verified sets</span>
       </div>
       <table className="library" aria-label="Independent sets in strong powers of odd cycles">
         <thead>
@@ -66,7 +57,7 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
             <th scope="col">Graph</th>
             <th scope="col">Construction</th>
             <th scope="col">Set size</th>
-            <th scope="col">For this power</th>
+            <th scope="col">Status</th>
             <th scope="col">Capacity bound</th>
             <th scope="col">Source</th>
           </tr>
@@ -100,7 +91,8 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
       </table>
       <p className="footnote">
         “Exact” means the set has the largest possible size for this power. Otherwise, the set gives
-        a lower bound on that size. The capacity column shows the rounded root of each set size.{' '}
+        a lower bound on that size. The capacity bound is the set size raised to the reciprocal of
+        the power, rounded to six decimals.{' '}
         <a target="_blank" rel="noreferrer" href={credits}>
           Data sources and credits
         </a>
@@ -126,10 +118,6 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
   return (
     <main className="page bounds-page">
       <h1>Capacity bounds</h1>
-      <p className="lede">
-        How many messages can you send per use of a noisy channel, with no risk of confusion? Each
-        construction gives a lower bound on that rate.
-      </p>
       <CycleFilter n={n} select={setN} />
       <section className="bounds-chart">
         <div className="chart-top">
@@ -157,7 +145,7 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
             <span>{Number.isInteger(base) ? base : base.toFixed(6)}</span>
             <span>{upper.toFixed(6)}</span>
           </div>
-          <span>Root</span>
+          <span>Lower bound</span>
         </div>
         {rows.map(({ id, d, size, custom }) => {
           const value = root(size, d)

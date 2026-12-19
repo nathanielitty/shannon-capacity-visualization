@@ -60,34 +60,50 @@ function reading(view: Layout, d: number, n: number) {
     case 'Graph':
       return (
         <>
-          {n < 10
-            ? 'Read 21 as (2, 1), with 00 at bottom left. '
-            : 'Coordinates start at (0, 0) in the lower left. '}
-          {d > 2 ? 'Each layer fixes the remaining coordinates. ' : ''}
-          Select a filled vertex to find its four numbered cells. Curved edges wrap around.{' '}
-          {d > 2 ? 'Edits check every layer.' : ''}
+          {n < 10 ? 'Read 21 as (2, 1). ' : 'The origin is at the lower left. '}
+          Curved edges wrap around. Select a filled vertex to find its four cells.{' '}
+          {d > 2 && 'Edits check every layer.'}
         </>
       )
     case 'Packing':
       return (
         <>
-          A dot marks the start of a {d === 2 ? 'square' : 'box'}. It covers two cells in each
-          direction, wrapping at the edges. {d > 2 && 'Hatching marks boxes from other planes. '}
-          Select an empty cell to test a new word.
+          A dot marks the start of a {d === 2 ? 'square' : 'box'} spanning two cells along each
+          axis. {d > 2 && 'Hatching marks boxes from other planes. '}Select an empty cell to test a
+          word.
         </>
       )
     case 'Pair counts':
-      return 'Different sets can have the same counts. Select a cell to find the words behind it and inspect their boxes.'
+      return 'Different sets can have the same counts. Choose a cell to inspect its words.'
     case 'Torus':
       return (
-        (d === 2
-          ? 'Two coordinates set the angles.'
-          : 'The third coordinate shifts both angles. Only three coordinates vary.') +
+        (d === 2 ? 'Two coordinates set the angles.' : 'The third coordinate shifts both angles.') +
         ' Screen distance does not measure adjacency.'
       )
     default:
-      return 'The first coordinates set the axes. Select a point to see its neighbors. Dashed lines cross opposite faces.'
+      return 'Drag to rotate. Select a vertex to see its neighbors. Dashed edges wrap across opposite faces.'
   }
+}
+
+function CapacityInterval({ lower, upper }: { lower: number; upper: number }) {
+  // Round the scale outward. The markers use the full precision of the bounds.
+  const start = Math.floor(Math.min(lower, upper))
+  const end = Math.ceil(upper * 10) / 10
+  const position = (value: number) => (100 * (value - start)) / (end - start) + '%'
+  const divisions = Math.round((end - start) * 10)
+  const steps = divisions <= 5 ? divisions : 4
+  return (
+    <div
+      className="interval"
+      aria-hidden="true"
+      style={{ '--lo': position(lower), '--hi': position(upper) } as React.CSSProperties}
+    >
+      {Array.from({ length: steps + 1 }, (_, i) => (
+        <span key={i}>{Number((start + ((end - start) * i) / steps).toFixed(3))}</span>
+      ))}
+      <i className="lower-line" />
+    </div>
+  )
 }
 
 export default function Controls({
@@ -98,7 +114,6 @@ export default function Controls({
   load,
   onImport,
   onBounds,
-
   openList,
   view,
   appearance,
@@ -107,8 +122,6 @@ export default function Controls({
   const size = vertices.length
   const lower = size ** (1 / d),
     upper = theta(n)
-  const min = Math.min(lower, Math.floor(upper))
-  const position = (x: number) => ((x - min) / (Math.ceil(upper * 10) / 10 - min)) * 100 + '%'
   const source = catalog.find((c) => c.n === n && c.d === d)
   return (
     <aside className="controls">
@@ -126,7 +139,6 @@ export default function Controls({
         </div>
         {!custom && source && (
           <div className="attribution">
-            Source · {source.source}
             <a
               href={source.url}
               target="_blank"
@@ -134,7 +146,7 @@ export default function Controls({
               aria-label={'Source, ' + source.source}
               title={source.source}
             >
-              <ExternalLink />
+              {source.source} <ExternalLink />
             </a>
           </div>
         )}
@@ -149,7 +161,7 @@ export default function Controls({
           </div>
         )}
         <div className="set-tools">
-          <button className="btn primary" disabled={!size} onClick={openList}>
+          <button className="btn" disabled={!size} onClick={openList}>
             <List /> View vertices
           </button>
           <button
@@ -187,17 +199,13 @@ export default function Controls({
         </h2>
         <div className="comparison">
           <span>
-            Set lower bound<strong>{decimal(lower)}</strong>
+            Lower bound<strong>{decimal(lower)}</strong>
           </span>
           <span>
             Lovász upper bound<strong>{decimal(upper)}</strong>
           </span>
         </div>
-        <div
-          className="interval"
-          title={'Scale from ' + min.toFixed(2) + ' to ' + (Math.ceil(upper * 10) / 10).toFixed(2)}
-          style={{ '--lo': position(lower), '--hi': position(upper) } as React.CSSProperties}
-        />
+        <CapacityInterval lower={lower} upper={upper} />
         <div className="equation">
           {n === 5 && Math.abs(upper - lower) < 1e-10 ? (
             'Bounds coincide at √5'
@@ -209,19 +217,6 @@ export default function Controls({
         </div>
       </section>
       <section>
-        <h2>
-          {view === 'Graph'
-            ? 'Reading the graph'
-            : view === 'Packing'
-              ? 'Reading a box'
-              : view === 'Pair counts'
-                ? 'Comparing positions'
-                : view === 'Torus'
-                  ? 'On the torus'
-                  : d === 1
-                    ? 'On the cycle'
-                    : 'Reading the axes'}
-        </h2>
         <p className="read-view">{reading(view, d, n)}</p>
         {view !== 'Packing' && view !== 'Pair counts' && (
           <div className="display-options">

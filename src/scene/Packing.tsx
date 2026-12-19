@@ -24,7 +24,7 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
           />
         </pattern>
       </defs>
-      <rect width={n} height={n} fill="#faf9f5" />
+      <rect width={n} height={n} fill="var(--bg)" />
       {!small &&
         range(n).map((i) => (
           <path
@@ -50,9 +50,9 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
                     height={2 - 2 * pad}
                     fill={
                       active
-                        ? '#28241e'
+                        ? 'var(--text)'
                         : startsHere
-                          ? '#c63e24'
+                          ? 'var(--accent)'
                           : small
                             ? '#bab3a7'
                             : 'url(#' + id + ')'

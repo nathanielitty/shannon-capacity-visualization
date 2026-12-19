@@ -3,29 +3,29 @@
     --board: clamp(365px, 100dvh - 328px, 510px);
   }
   .stage-head {
-    padding-block: 19px;
+    padding-block: 16px;
   }
   .controls section {
-    padding: 19px 0;
+    padding: 20px 0;
   }
   .controls section:first-child {
-    padding-top: 26px;
+    padding-top: 20px;
   }
   .controls h2 {
     margin-bottom: 12px;
   }
 
   .set-size strong {
-    font-size: 35px;
+    font-size: 36px;
   }
   .set-tools {
-    margin-top: 13px;
+    margin-top: 12px;
   }
   .packing-figure {
-    padding-block: calc(13px + var(--unit)) 18px;
+    padding-block: calc(12px + var(--unit)) 16px;
   }
   .view-tools button {
-    height: 47px;
+    height: 44px;
   }
 }
 @media (max-width: 1220px) {
@@ -33,7 +33,7 @@
     display: grid;
   }
   .identity h1 {
-    font-size: 35px;
+    font-size: 36px;
   }
   .params {
     gap: 20px;
@@ -50,20 +50,20 @@
     align-self: end;
   }
   .stage-head {
-    padding: 18px 0;
+    padding: 16px 0;
   }
 }
 @media (max-width: 1130px) {
   .explorer {
-    --space: 25px;
+    --space: 24px;
     grid-template-columns: minmax(0, 1fr) 292px;
   }
   .packing {
     --gap: 36px;
   }
   .plane-index button {
-    gap: 9px;
-    padding: 4px 7px;
+    gap: 8px;
+    padding: 4px 8px;
   }
   .plane-index .tiles {
     width: 42px;
@@ -81,7 +81,7 @@
     width: 32px;
   }
   .stepper output {
-    width: 34px;
+    width: 36px;
   }
   .packing-key {
     gap: 10px 18px;
@@ -90,7 +90,7 @@
   .pair-view {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     margin-top: 20px;
   }
   .pair-view > p {
@@ -122,7 +122,7 @@
     --board: 460px;
   }
   .stage {
-    padding: 0 0 18px;
+    padding: 0 0 16px;
   }
   .controls {
     padding-left: 0;
@@ -140,7 +140,7 @@
     border: 0;
   }
   .controls h2 {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
   .explorer:not(.expanded) .scene {
@@ -157,7 +157,7 @@
   .stage-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
   }
   .params {
     gap: 24px;
@@ -202,8 +202,8 @@
   }
   .packing-figure {
     flex-direction: column;
-    gap: 25px;
-    padding: 46px 0 14px;
+    gap: 24px;
+    padding: 44px 0 16px;
   }
   .packing {
     --unit: 20px;
@@ -241,7 +241,7 @@
     width: calc((100% - 18px) / 7);
     min-width: 38px;
     padding: 6px 3px;
-    gap: 5px;
+    gap: 4px;
     border-left: 0;
     border-bottom: 2px solid transparent;
   }
@@ -258,11 +258,11 @@
   .packing-key {
     margin-top: 0;
     padding-top: 12px;
-    gap: 8px 13px;
+    gap: 8px 12px;
     font-size: 12px;
   }
   .packing-key span {
-    gap: 5px;
+    gap: 4px;
   }
   .symbol {
     width: 13px;
@@ -304,7 +304,7 @@
     font-size: 13px;
   }
   .slices {
-    gap: 5px;
+    gap: 4px;
   }
   .slices span {
     flex-basis: 100%;
@@ -323,7 +323,7 @@
     font-size: clamp(12px, 3.4vw, 14px);
   }
   .packing-key {
-    gap: 7px 10px;
+    gap: 8px;
   }
   .packing-key span {
     gap: 4px;
@@ -338,7 +338,7 @@
 }
 @media (max-width: 420px) {
   .stage-tools {
-    gap: 5px;
+    gap: 4px;
   }
   .view-tools {
     gap: clamp(7px, 2.75vw, 12px);
@@ -347,7 +347,7 @@
     font-size: clamp(12px, 3.35vw, 14px);
   }
   .stage-tools .expand {
-    width: 26px;
+    width: 28px;
   }
   .params {
     gap: 16px;
@@ -364,7 +364,7 @@
     width: 32px;
   }
   .param .stepper output {
-    width: 33px;
+    width: 32px;
   }
   .param {
     font-size: 13px;

@@ -8,18 +8,13 @@
 }
 
 .library-head {
-  margin-bottom: 32px;
-}
-
-.library-head .lede {
-  margin-bottom: 0;
+  margin-bottom: 24px;
 }
 
 .library-head .btn {
   flex: none;
 }
 
-.paper-link,
 .footnote a,
 .notes a,
 .guide a {
@@ -28,12 +23,6 @@
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
   text-align: left;
-}
-
-.paper-link {
-  display: inline;
-  padding: 0;
-  font: inherit;
 }
 
 .filter-row {
@@ -80,10 +69,17 @@
 }
 
 .library :is(th, td) {
-  padding: 12px 10px;
+  padding: 12px 16px;
   vertical-align: middle;
   text-align: left;
   font-weight: 400;
+}
+
+@media (min-width: 851px) {
+  .library tr > :is(:nth-child(3), :nth-child(5)) {
+    text-align: right;
+    padding-right: 32px;
+  }
 }
 
 .library tr > :first-child {
@@ -116,7 +112,8 @@
 }
 
 .entry-title {
-  color: var(--accent);
+  font-size: 16px;
+  color: var(--text);
   text-align: left;
   font-weight: 500;
   line-height: 1.35;
@@ -147,8 +144,6 @@
 }
 
 .entry-source .lucide {
-  width: 13px;
-  height: 13px;
   align-self: center;
 }
 
@@ -182,7 +177,7 @@
 }
 
 .chart-top {
-  margin: 30px 0 22px;
+  margin: 24px 0 20px;
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -222,13 +217,19 @@
 .chart-axis,
 .bound-row {
   display: grid;
-  grid-template-columns: 84px 94px minmax(0, 1fr) 88px;
+  grid-template-columns: 80px 92px minmax(0, 1fr) 100px;
   gap: clamp(16px, 3vw, 40px);
   align-items: center;
   width: 100%;
   text-align: left;
 }
 
+.chart-axis > span:nth-child(2),
+.chart-axis > span:last-child,
+.bound-row > span:nth-child(2),
+.bound-value {
+  text-align: right;
+}
 .chart-axis {
   border-bottom: 1px solid var(--text);
   padding-bottom: 10px;
@@ -250,7 +251,7 @@
 }
 
 .bound-row > span:first-child {
-  color: var(--accent);
+  color: var(--text);
   font-weight: 500;
 }
 
@@ -290,7 +291,7 @@
 }
 
 .chart-note {
-  margin-top: 18px;
+  margin-top: 16px;
   line-height: 1.6;
 }
 
@@ -304,11 +305,11 @@
   gap: 6%;
   border-top: 1px solid var(--text);
   padding-top: 28px;
-  margin-bottom: 30px;
+  margin-bottom: 32px;
 }
 
 .notes p {
-  margin-top: 10px;
+  margin-top: 12px;
   line-height: 1.65;
 }
 
@@ -334,7 +335,6 @@
 @media (hover: hover) and (pointer: fine) {
   .filters button:hover,
   .entry-source:hover,
-  .paper-link:hover,
   .footnote a:hover,
   .notes a:hover,
   .guide a:hover {
@@ -343,12 +343,13 @@
 
   .entry:hover,
   .bound-row:hover {
-    background: var(--paper);
+    background: var(--tint);
   }
 
   .entry-title:hover,
   .bound-row:hover > span:first-child,
   .entry-source:hover {
+    color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -382,7 +383,7 @@
       'graph name size'
       'graph source status'
       'graph root root';
-    gap: 5px 14px;
+    gap: 4px 12px;
     padding: 16px 0;
     align-items: baseline;
   }
@@ -447,7 +448,7 @@
 
   .filters button {
     min-width: 0;
-    min-height: 42px;
+    min-height: 44px;
     flex: 1;
     padding-inline: 0;
     font-size: 21px;
@@ -479,12 +480,12 @@
   }
 
   .chart-top {
-    margin: 22px 0 16px;
+    margin: 20px 0 16px;
   }
 
   .chart-top > div {
     font-size: 13px;
-    gap: 5px 15px;
+    gap: 4px 16px;
   }
 
   .chart-axis,
@@ -498,6 +499,9 @@
     font-size: 13px;
   }
 
+  .chart-axis > span:last-child {
+    font-size: 12px;
+  }
   .chart-axis > div {
     visibility: hidden;
     overflow: hidden;

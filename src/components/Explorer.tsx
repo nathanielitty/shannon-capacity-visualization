@@ -235,7 +235,6 @@ export default function Explorer(props: ExplorerProps) {
         )}
         {view === 'Graph' && (
           <PaperGraph
-            key={index}
             n={n}
             vertices={vertices}
             fixed={slice}

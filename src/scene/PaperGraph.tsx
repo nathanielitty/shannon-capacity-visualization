@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { vertexLabel } from '../components/Controls'
 import { Power } from '../components/common'
 import type { Vertex } from '../math/cycles'
@@ -75,7 +75,11 @@ export default function PaperGraph({
   const tuple = (id: number) => [id % n, Math.floor(id / n), ...fixed]
   const number = active === undefined ? undefined : ranks.get(active)
   const size = n - 1 + 1.7
-  const keyStyle = { '--n': n, '--size': size } as CSSProperties
+  const keyStyle = {
+    '--n': n,
+    '--size': size,
+    '--choices': n <= 9 ? n : Math.ceil(n / 2),
+  } as CSSProperties
   return (
     <>
       <div className="paper-figure" style={keyStyle}>
@@ -83,7 +87,6 @@ export default function PaperGraph({
           className={
             'paper-network' + (n > 9 ? ' dense' : '') + (active === undefined ? '' : ' tracing')
           }
-          onPointerLeave={() => setPointer(undefined)}
         >
           <svg aria-hidden="true" viewBox={'-0.85 -0.85 ' + size + ' ' + size}>
             {showEdges && routes}
@@ -115,6 +118,7 @@ export default function PaperGraph({
                   onPointerEnter={(e) => {
                     if (e.pointerType !== 'touch') setPointer(id)
                   }}
+                  onPointerLeave={() => setPointer(undefined)}
                   onFocus={(e) => {
                     setCursor(id)
                     if (e.target.matches(':focus-visible')) setPointer(id)
@@ -143,8 +147,18 @@ export default function PaperGraph({
                     key={i}
                     aria-pressed={i === fixed[0]}
                     aria-label={'Layer ' + i + ', ' + (groups.get(i)?.length ?? 0) + ' words'}
-                    onClick={() => changeSlice(i)}
+                    onClick={() => {
+                      setPointer(undefined)
+                      changeSlice(i)
+                    }}
                   >
+                    {n <= 9 && (
+                      <svg viewBox={`0 0 ${n} ${n}`} aria-hidden="true">
+                        {(groups.get(i) ?? []).map(([x, y]) => (
+                          <circle key={y * n + x} cx={x + 0.5} cy={n - y - 0.5} r=".44" />
+                        ))}
+                      </svg>
+                    )}
                     {i}
                   </button>
                 ))}
@@ -152,12 +166,11 @@ export default function PaperGraph({
             </div>
           )}
           <div className="numbered">
-            <h3>{fixed.length ? 'Layer packing' : 'Square packing'}</h3>
+            <h3>{fixed.length ? 'Packing' : 'Square packing'}</h3>
             <div
               className={'paper-table' + (n >= 11 ? ' dense' : '')}
               role="group"
               aria-label="Numbered squares"
-              onPointerLeave={() => setPointer(undefined)}
               onBlur={() => setPointer(undefined)}
             >
               {ids.map((id) => {
@@ -170,11 +183,14 @@ export default function PaperGraph({
                   <button
                     key={id}
                     className={owner === active ? 'tracked' : undefined}
+                    data-join-right={cell % n === word[0] || undefined}
+                    data-join-below={Math.floor(cell / n) !== word[1] || undefined}
                     tabIndex={cell === owner ? 0 : -1}
                     aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
                     onPointerEnter={(e) => {
                       if (e.pointerType !== 'touch') setPointer(owner)
                     }}
+                    onPointerLeave={() => setPointer(undefined)}
                     onFocus={(e) => {
                       if (e.target.matches(':focus-visible')) setPointer(owner)
                     }}
@@ -193,8 +209,10 @@ export default function PaperGraph({
                 </>
               ) : (
                 <>
-                  {words.length} {words.length === 1 ? 'square' : 'squares'} ·{' '}
-                  {n * n - 4 * words.length} empty cells
+                  <span>
+                    {words.length} {words.length === 1 ? 'square' : 'squares'}
+                  </span>
+                  <span>{n * n - 4 * words.length} empty cells</span>
                 </>
               )}
             </div>
@@ -214,7 +232,7 @@ export default function PaperGraph({
         </div>
         <div className="paper-reference">
           <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
-            Mathew &amp; Östergård, Fig. 1 <ArrowUpRight />
+            Mathew &amp; Östergård, Fig. 1 <ExternalLink />
           </a>
           {(n !== 5 || fixed.length > 0) && (
             <button className="link-btn" onClick={openExample}>

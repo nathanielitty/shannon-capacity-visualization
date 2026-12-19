@@ -1,8 +1,6 @@
-# Shannon Atlas
+# Shannon capacity of odd cycles
 
-Three uses of a noisy seven-symbol channel can carry 33 distinguishable messages. Choosing three safe symbols independently each time gives only 27. Where do the extra six fit?
-
-Shannon Atlas lets you trace a word from a graph to its numbered square, inspect the 33 words in a cube and try moving them. It includes 29 independent sets in strong powers of odd cycles, from the five-cycle to a [134,753-word construction in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
+Explore independent sets in strong powers of odd cycles. The catalog includes 29 constructions, from the five-cycle to a [134,753-word set in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
 
 ![One layer of the 33-word construction on the seven-cycle, with its graph and numbered packing side by side](docs/explorer.png)
 

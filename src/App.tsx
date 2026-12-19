@@ -111,7 +111,7 @@ export default function App() {
     }
   }, [load])
   useEffect(() => {
-    document.title = 'Shannon Atlas · ' + tabs[tab]
+    document.title = tabs[tab] + ' · Shannon capacity of odd cycles'
   }, [tab])
 
   function edit(vertices: Vertex[]) {
@@ -127,12 +127,6 @@ export default function App() {
   return (
     <>
       <header className="topbar">
-        <a className="wordmark" href="#explorer">
-          <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
-          <span>
-            Shannon <i>Atlas</i>
-          </span>
-        </a>
         <nav aria-label="Main">
           {(Object.keys(tabs) as Tab[]).map((t) => {
             const name = tabs[t]
@@ -144,8 +138,8 @@ export default function App() {
           })}
         </nav>
         <div className="top-tools">
-          <button onClick={() => setDialog('help')}>
-            <BookOpen /> Guide
+          <button aria-label="Guide" onClick={() => setDialog('help')}>
+            <BookOpen /> <span className="guide-label">Guide</span>
           </button>
           <span className="vr" />
           <a
@@ -173,7 +167,7 @@ export default function App() {
       {tab === 'bounds' && <Bounds graph={graph} load={load} />}
       {tab === 'sat' && <SatLab {...graph} onOpen={onOpen} onImport={onImport} />}
       {dialog === 'help' && (
-        <Modal title="Exploring Shannon capacity" close={() => setDialog(null)}>
+        <Modal title="Reading the figures" close={() => setDialog(null)}>
           <Guide load={load} />
         </Modal>
       )}
