@@ -1,0 +1,156 @@
+import type { Vertex } from '../math/cycles'
+import cube from './cube.json'
+
+export interface Construction {
+  id: string
+  n: number
+  d: number
+  size: number
+  name: string
+  source: string
+  url: string
+  /** The independence number of this power is known to equal size. */
+  exact?: boolean
+  /** Small examples are available at first paint. */
+  vertices?: Vertex[]
+}
+
+const references = {
+  survey: { source: 'Mathew & Östergård', url: 'https://arxiv.org/abs/1504.01472' },
+  itty: { source: 'Itty et al.', url: 'https://arxiv.org/abs/2607.21517' },
+  polak: { source: 'Polak & Schrijver', url: 'https://arxiv.org/abs/1808.07438' },
+  oktiabrev: { source: 'Artem Oktiabrev', url: 'https://doi.org/10.5281/zenodo.22979509' },
+  boer: { source: 'de Boer et al.', url: 'https://arxiv.org/abs/2404.16763' },
+  bohman: { source: 'Bohman et al.', url: 'https://doi.org/10.37236/2598' },
+  baumert: { source: 'Baumert et al.', url: 'https://arxiv.org/pdf/2607.21517#page=14' },
+}
+
+function construction(
+  n: number,
+  d: number,
+  size: number,
+  name: string,
+  reference: keyof typeof references,
+  vertices?: Vertex[],
+  exact = false,
+): Construction {
+  return { id: `${n}-${d}`, n, d, size, name, ...references[reference], vertices, exact }
+}
+
+function cycle(n: number): Vertex[] {
+  return Array.from({ length: Math.floor(n / 2) }, (_, i) => [2 * i])
+}
+
+// A consecutive pair of rows holds at most floor(n/2) points. Fill rows
+// with alternating lengths and a stride of two, carrying the x position
+// around the torus from one row to the next.
+function square(n: number): Vertex[] {
+  const rows: Vertex[] = []
+  for (let y = 0; y < n; y++) {
+    const longer = y % 2 === 0 && y !== n - 1
+    const count = longer ? Math.ceil((n - 1) / 4) : Math.floor((n - 1) / 4)
+    for (let j = 0; j < count; j++) rows.push([(rows.length * 2) % n, y])
+  }
+  return rows
+}
+
+function firstPowers(n: number): Construction[] {
+  return [
+    construction(n, 1, Math.floor(n / 2), 'Alternating vertices', 'survey', cycle(n), true),
+    construction(
+      n,
+      2,
+      Math.floor((n * (n - 1)) / 4),
+      'Toroidal packing',
+      'survey',
+      square(n),
+      true,
+    ),
+  ]
+}
+
+function product(a: Vertex[], b: Vertex[]): Vertex[] {
+  return a.flatMap((x) => b.map((y) => [...x, ...y]))
+}
+
+function nineCube(): Vertex[] {
+  const rows: Vertex[] = []
+  for (let y = 0; y < 9; y++) {
+    for (let z = 0; z < 9; z++) rows.push([(2 * y + 4 * z) % 9, y, z])
+  }
+  return rows
+}
+
+// In each layer, take lines y = 2x + offset (mod 13). Offsets in the
+// same or successive layers have circular distance at least four.
+function thirteenCube(): Vertex[] {
+  const lines = [
+    [0, 5],
+    [9],
+    [0, 4],
+    [8],
+    [12, 3],
+    [7],
+    [11, 3],
+    [7],
+    [11, 2],
+    [6],
+    [10, 1],
+    [5],
+    [9],
+  ]
+  return lines.flatMap((offsets, z) =>
+    offsets.flatMap((offset) =>
+      Array.from({ length: 13 }, (_, x) => [x, (2 * x + offset) % 13, z]),
+    ),
+  )
+}
+
+const sevenFifth = construction(7, 5, 367, 'Circular graph construction', 'polak')
+
+export const catalog: Construction[] = [
+  ...firstPowers(5),
+  construction(5, 3, 10, 'Product of 5 and 2', 'survey', product(square(5), cycle(5)), true),
+  construction(5, 4, 25, 'Product of two squares', 'survey', product(square(5), square(5)), true),
+  ...firstPowers(7),
+  construction(7, 3, 33, 'Cyclic layers', 'oktiabrev', cube, true),
+  construction(7, 4, 108, 'Tabu search', 'oktiabrev'),
+  sevenFifth,
+  construction(7, 6, 1120, 'Sixth power', 'itty'),
+  construction(7, 7, 3670, 'Product of 367 and 10', 'polak'),
+  construction(7, 10, 134753, 'Augmented product', 'itty'),
+  ...firstPowers(9),
+  construction(9, 3, 81, 'Linear code', 'survey', nineCube(), true),
+  ...firstPowers(11),
+  construction(11, 3, 148, 'Cubic packing', 'baumert', undefined, true),
+  construction(11, 4, 766, 'Fourth power', 'itty'),
+  construction(11, 6, 21909, 'Augmented product', 'itty'),
+  ...firstPowers(13),
+  construction(13, 3, 247, 'Nineteen lines', 'bohman', thirteenCube(), true),
+  construction(13, 4, 1535, 'Fourth power', 'itty'),
+  construction(13, 6, 62530, 'Matrix construction', 'itty'),
+  ...firstPowers(15),
+  construction(15, 3, 383, 'Cubic packing', 'itty'),
+  construction(15, 4, 2842, 'Fourth power', 'boer'),
+]
+
+export async function loadVertices(
+  c: Construction,
+  base = import.meta.env.BASE_URL,
+): Promise<Vertex[]> {
+  if (c.vertices) return c.vertices
+  if (c.id === '7-7') return product(await loadVertices(sevenFifth, base), square(7))
+
+  const response = await fetch(`${base}constructions/${c.id}.txt`)
+  if (!response.ok) throw new Error(`Could not load construction ${c.id}.`)
+
+  const lines = (await response.text()).trim().split(/\r?\n/)
+  if (lines.length !== c.size) throw new Error(`Expected ${c.size} rows for construction ${c.id}.`)
+  return lines.map((line) => {
+    const row = line.trim().split(/\s+/).map(Number)
+    if (row.length !== c.d || row.some((x) => !Number.isInteger(x) || x < 0 || x >= c.n)) {
+      throw new Error(`Invalid coordinates in construction ${c.id}.`)
+    }
+    return row
+  })
+}

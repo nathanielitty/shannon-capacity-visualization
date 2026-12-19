@@ -1,0 +1,394 @@
+@media (max-height: 910px) and (min-width: 841px) {
+  .controls section {
+    padding-block: clamp(14px, calc(6vh - 30px), 25px);
+  }
+  .controls h2 {
+    margin-bottom: clamp(12px, calc(5vh - 24px), 21px);
+  }
+  .learn {
+    padding: 16px 0;
+  }
+}
+@media (max-height: 785px) and (min-width: 841px) {
+  .set-size strong {
+    font-size: 30px;
+  }
+  .param + .param,
+  .toggle + .toggle {
+    margin-top: 6px;
+  }
+  .set-tools {
+    margin-top: 12px;
+  }
+  .interval {
+    margin-block: 14px 10px;
+  }
+  .stage-footer {
+    bottom: 16px;
+    gap: 14px;
+  }
+  .stage-head {
+    top: 20px;
+  }
+  .legend {
+    top: 82px;
+  }
+  .attribution {
+    margin-top: 4px;
+  }
+  .stepper {
+    height: 34px;
+  }
+  .toggle {
+    min-height: 24px;
+  }
+}
+@media (max-width: 1150px) {
+  .topbar {
+    gap: 36px;
+    padding-inline: 22px;
+  }
+  .topbar nav {
+    gap: 24px;
+  }
+  .stage-head {
+    left: 22px;
+    right: 22px;
+  }
+  .legend {
+    left: 24px;
+  }
+  .segmented button span {
+    display: none;
+  }
+  .segmented button {
+    width: 36px;
+  }
+  .inspector {
+    bottom: 112px;
+    left: 22px;
+  }
+  .slices {
+    right: 22px;
+    top: 119px;
+  }
+}
+@media (max-width: 980px) {
+  .topbar nav a .lucide {
+    display: none;
+  }
+  .graph-counts {
+    font-size: 13px;
+    max-width: 120px;
+  }
+  .graph-counts b {
+    display: block;
+    height: 0;
+    overflow: hidden;
+  }
+  .identity {
+    gap: 10px;
+  }
+  .instructions {
+    gap: 14px;
+  }
+  .instructions .scroll {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  :root {
+    --header: 108px;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0;
+    padding: 0 20px;
+  }
+  .wordmark {
+    height: 60px;
+    font-size: 20px;
+  }
+  .wordmark img {
+    width: 30px;
+    height: 30px;
+  }
+  .topbar nav {
+    order: 3;
+    justify-content: space-between;
+    width: 100%;
+    height: 47px;
+    gap: 10px;
+  }
+  .topbar nav a .lucide {
+    display: block;
+  }
+  .explorer {
+    height: auto;
+    display: block;
+    min-height: 0;
+  }
+  .stage {
+    height: clamp(480px, 75dvh, 680px);
+  }
+  .expanded .stage {
+    height: 100dvh;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 32px;
+    border-left: none;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+  .controls section {
+    padding: 22px 0;
+  }
+  .learn {
+    justify-content: start;
+  }
+  .segmented button span {
+    display: inline;
+  }
+  .segmented button {
+    width: auto;
+  }
+  .graph-counts {
+    max-width: none;
+  }
+  .graph-counts b {
+    display: inline;
+  }
+  .page {
+    padding-top: 30px;
+  }
+}
+@media (max-width: 660px) {
+  .page {
+    width: calc(100% - 36px);
+  }
+  .page h1 {
+    font-size: 30px;
+  }
+  .lede {
+    font-size: 15px;
+    margin: 8px 0 23px;
+  }
+  .top-tools {
+    gap: 15px;
+  }
+  .topbar {
+    padding-inline: 16px;
+  }
+  .topbar nav a {
+    font-size: 13px;
+    letter-spacing: -0.025em;
+  }
+  .topbar nav a .lucide {
+    display: none;
+  }
+  .stage {
+    height: clamp(450px, 116vw, 580px);
+  }
+  .stage-head {
+    top: 17px;
+    left: 18px;
+    right: 14px;
+    gap: 5px;
+  }
+  .segmented {
+    gap: 1px;
+    padding: 3px;
+  }
+  .view-tools {
+    gap: 7px;
+  }
+  .view-tools .icon-btn {
+    height: 39px;
+    width: 38px;
+  }
+  .segmented button span {
+    display: none;
+  }
+  .segmented button {
+    width: 34px;
+    padding: 0;
+  }
+  .identity h1 {
+    font-size: 38px;
+  }
+  .identity {
+    gap: 9px;
+  }
+  .graph-counts {
+    max-width: 128px;
+    font-size: 11px;
+    padding: 0 0 0 8px;
+    overflow-wrap: anywhere;
+  }
+  .graph-counts b {
+    display: block;
+    height: 0;
+    overflow: hidden;
+  }
+  .legend {
+    top: 70px;
+    left: 19px;
+    font-size: 11px;
+    gap: 14px;
+  }
+  .legend .dot {
+    height: 7px;
+    width: 7px;
+  }
+  .slices {
+    top: 92px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+  }
+  .slices span {
+    display: none;
+  }
+  .stage-footer {
+    bottom: 16px;
+    gap: 12px;
+  }
+  .instructions {
+    font-size: 11px;
+    gap: 15px;
+  }
+  .instructions span {
+    gap: 5px;
+  }
+  .instructions .lucide {
+    width: 13px;
+    height: 13px;
+  }
+  .transport {
+    padding: 3px;
+    gap: 0;
+  }
+  .play {
+    font-size: 12px;
+  }
+  .inspector {
+    bottom: 92px;
+    left: 15px;
+  }
+  .controls {
+    display: block;
+    padding-inline: 21px;
+  }
+  .controls h2 {
+    margin-bottom: 16px;
+  }
+  .controls section {
+    padding-block: 20px;
+  }
+  .stepper {
+    height: 40px;
+  }
+  .stepper button {
+    width: 40px;
+  }
+  .modal {
+    padding: 18px;
+  }
+  .modal-head h2 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 385px) {
+  .topbar {
+    padding-inline: 11px;
+  }
+  .topbar nav a {
+    font-size: 12px;
+  }
+  .wordmark {
+    font-size: 18px;
+    gap: 7px;
+  }
+  .top-tools {
+    gap: 10px;
+  }
+  .top-tools button {
+    font-size: 13px;
+  }
+  .identity {
+    gap: 5px;
+  }
+  .graph-counts {
+    font-size: 10px;
+    padding-left: 5px;
+  }
+  .stage-head {
+    left: 10px;
+    right: 9px;
+  }
+  .segmented button {
+    width: 30px;
+  }
+  .view-tools .icon-btn {
+    width: 33px;
+  }
+  .legend {
+    left: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+@media (max-width: 840px) {
+  .explorer:not(.expanded) .scene {
+    touch-action: pan-y pinch-zoom;
+  }
+  .stage.sliced {
+    height: clamp(510px, 119vw, 680px);
+  }
+  .expanded .stage.sliced {
+    height: 100dvh;
+  }
+}
+@media (max-width: 660px) {
+  .sliced .graph-counts {
+    max-width: 32vw;
+  }
+  .sliced .legend {
+    top: 71px;
+  }
+  .sliced .slices {
+    top: 98px;
+  }
+  .stage.sliced {
+    height: clamp(510px, 128vw, 620px);
+  }
+}
+@media (max-width: 385px) {
+  .sliced .graph-counts {
+    max-width: 32vw;
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 1151px) and (max-width: 1260px) {
+  .inspector {
+    bottom: 130px;
+  }
+}
+body:has(.explorer.expanded) {
+  overflow: hidden;
+}
+.topbar:has(+ .expanded) {
+  visibility: hidden;
+}

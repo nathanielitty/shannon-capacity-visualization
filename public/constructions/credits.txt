@@ -1,0 +1,58 @@
+Odd cycle constructions
+
+Each row in n-d.txt is a vertex of the d-th strong power of the n-cycle.
+The coordinates start at zero. These examples give lower bounds. A witness
+alone does not establish that the set is maximum.
+
+C7, powers 3 and 4
+
+© 2026 Artem Oktiabrev, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://doi.org/10.5281/zenodo.22979509
+https://github.com/aoktyabrev/shannon/tree/a2c2b1d50a7e602ec8fc14b989cd6740cc8794b5/sets
+
+The files C7_d3_33_layer_search.txt and C7_d4_108_tabu_window.txt supply
+the 33 and 108 vertices respectively. We removed the headers and formatted
+the 33 triples as JSON. The coordinates and row order are unchanged.
+For the original 108 bound, see Vesel and Žerovnik (2002).
+https://doi.org/10.1016/S0020-0190(01)00229-0
+
+Other coordinate files
+
+Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman
+Improved lower bounds for the Shannon capacity of odd cycles (2026)
+https://arxiv.org/abs/2607.21517
+https://github.com/nathanielitty/lower-bounds-for-shannon-capacity/tree/fe8966079013abaac21d1c08441500100f8e3b86
+
+We renamed these files and kept their contents unchanged.
+
+7-5.txt     c7/R367.txt
+7-6.txt     CC_6_7_1120.txt
+7-10.txt    c7/CC_10_7_134753.txt
+11-3.txt    c11/R148.txt
+11-4.txt    CC_4_11_766.txt
+11-6.txt    c11/CC_6_11_21909.txt
+13-4.txt    CC_4_13_1535.txt
+13-6.txt    c13/CC_6_13_62530.txt
+15-3.txt    CC_3_15_383.txt
+15-4.txt    c15/CC_4_15_2842_base.txt
+
+Three of these sets served as inputs to larger constructions.
+Polak and Schrijver supplied the 367 words in C7, power 5.
+https://arxiv.org/abs/1808.07438
+Baumert et al. supplied the 148 words in C11, power 3.
+https://arxiv.org/pdf/2607.21517
+De Boer, Buys and Zuiddam supplied the 2,842 words in C15, power 4.
+https://arxiv.org/abs/2404.16763
+
+Examples generated in the browser
+
+The cycle and square examples use modular spacing. For C5, powers 3 and 4,
+we multiply the square by the cycle and by another square, respectively.
+For C7, power 7, we pair each of the 367 words above with each word in the
+10-word square. In the C9 cube, x = 2y + 4z modulo 9. The C13 cube uses
+19 lines of slope 2, each with 13 points.
+For the known independence numbers see Table 1 of Mathew and Östergård
+and the result of Bohman, Holzman and Natarajan for cubes.
+https://arxiv.org/abs/1504.01472
+https://doi.org/10.37236/2598
