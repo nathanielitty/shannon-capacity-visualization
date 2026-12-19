@@ -4,8 +4,8 @@ import type { Vertex } from '../math/cycles'
 import { type Graph, vertexLabel } from './Controls'
 import { count, Modal } from './common'
 
-type Pair = { row: number; col: number }
-function PairCounts({
+export type Pair = { row: number; col: number }
+export function PairCounts({
   vertices,
   n,
   d,
@@ -15,7 +15,7 @@ function PairCounts({
   choose,
 }: Graph &
   Pair & {
-    setAxis: (axis: keyof Pair, x: number) => void
+    setAxis: (axes: Pair) => void
     choose: (cell: Pair) => void
   }) {
   const cells = useMemo(() => {
@@ -39,7 +39,11 @@ function PairCounts({
             <select
               className="field"
               value={key === 'row' ? row : col}
-              onChange={(e) => setAxis(key, Number(e.target.value))}
+              onChange={(e) => {
+                const value = Number(e.target.value)
+                const swap = value === (key === 'row' ? col : row)
+                setAxis(swap ? { row: col, col: row } : { row, col, [key]: value })
+              }}
             >
               {Array.from({ length: d }, (_, i) => (
                 <option key={i} value={i}>
@@ -67,7 +71,7 @@ function PairCounts({
               <span>{y}</span>
               {labels.map((x) => {
                 const value = cells[y * n + x]
-                const strength = max === min ? 1 : (value - min) / (max - min)
+                const strength = max === min ? Number(max > 0) : (value - min) / (max - min)
                 return (
                   <button
                     key={x}
@@ -75,8 +79,8 @@ function PairCounts({
                     aria-label={'Row ' + y + ', column ' + x + ', ' + value + ' words'}
                     onClick={() => choose({ row: y, col: x })}
                     style={{
-                      backgroundColor: 'rgba(255,153,87,' + (0.07 + strength * 0.9) + ')',
-                      color: strength > 0.51 ? '#0b1019' : 'white',
+                      backgroundColor: 'rgba(176,49,24,' + (0.055 + strength * 0.94) + ')',
+                      color: strength > 0.65 ? 'white' : '#160a04',
                     }}
                   >
                     {value}
@@ -103,12 +107,13 @@ export default function VertexList({
   d,
   pick,
   close,
-}: Graph & { pick: (v: Vertex) => void; close: () => void }) {
+  filter,
+}: Graph & { pick: (v: Vertex) => void; close: () => void; filter?: { axes: Pair; cell: Pair } }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
-  const [map, setMap] = useState(d >= 4)
-  const [axes, setAxes] = useState<Pair>({ row: 0, col: 1 })
-  const [cell, setCell] = useState<Pair | null>(null)
+  const [map, setMap] = useState(!filter && d >= 4)
+  const [axes, setAxes] = useState<Pair>(filter?.axes ?? { row: 1, col: 0 })
+  const [cell, setCell] = useState<Pair | null>(filter?.cell ?? null)
   const results = useMemo(() => {
     const prefix = search
       .replace(/[()]/g, '')
@@ -148,22 +153,7 @@ export default function VertexList({
         </div>
       )}
       {map ? (
-        <PairCounts
-          vertices={vertices}
-          n={n}
-          d={d}
-          {...axes}
-          choose={choose}
-          setAxis={(key, x) =>
-            setAxes(
-              x === axes.row || x === axes.col
-                ? axes[key] === x
-                  ? axes
-                  : { row: axes.col, col: axes.row }
-                : { ...axes, [key]: x },
-            )
-          }
-        />
+        <PairCounts vertices={vertices} n={n} d={d} {...axes} choose={choose} setAxis={setAxes} />
       ) : (
         <>
           <p>Select a vertex to locate it on the graph. Each coordinate runs from 0 to {n - 1}.</p>

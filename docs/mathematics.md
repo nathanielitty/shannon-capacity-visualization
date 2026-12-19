@@ -25,6 +25,28 @@ The root puts words of different lengths on the same per-use scale.
 
 **Seven-cycle, power 3.** Group the 33 words by their last coordinate. The seven layers contain 3, 4, 6, 3, 7, 3 and 7 words. A word in layer 0 can conflict with a word in layers 0, 1 or 6. In layers 2 through 5, even a match on both remaining coordinates is safe. For example, both $(0,2,0)$ and $(0,2,5)$ appear in the set. The [known maximum](https://arxiv.org/pdf/1504.01472#page=7) of 33 gives $33^{1/3} \approx 3.207534$. Higher powers improve that lower bound. The Lovász upper bound is about 3.317667.
 
+## Reading a graph layer
+
+The Graph view fixes every word coordinate after the first two. Each vertex in that layer has eight neighbors, counting the edges that wrap across opposite sides. A word in the full power has $3^d-1$ neighbors. In the cube, the remaining 18 neighbors are split evenly between the preceding and following layers.
+
+In the graph of layer 0, the vertex labeled 50 represents $(5,0,0)$. None of the three selected words in that layer blocks it. Three words in other layers do, namely $(4,1,1)$, $(5,6,6)$ and $(5,1,6)$. The inspector checks the full set whenever you select a candidate.
+
+The numbered grid beside the graph shows only the squares of words that **start** in this layer. In [Figure 1](https://arxiv.org/pdf/1504.01472#page=3), $(3,4)$ belongs to square 5. Its rows are 4 and 0. The numbers identify squares in that drawing and are independent of the SAT variable numbers.
+
+## Reading a packing
+
+Place a box $B(x)=\prod_i \{x_i,(x_i+1)\bmod n\}$ at each word $x$. Two boxes share a cell exactly when their starting symbols are equal or neighbors in every coordinate. So a set of distinct words is independent precisely when its boxes are disjoint. [Mathew and Östergård](https://arxiv.org/pdf/1504.01472#page=3) illustrate this correspondence on the five-cycle.
+
+- **Power 2.** The board shows every cell. A $2\times2$ square can wrap across either edge or both.
+- **Power 3.** A box starting in layer $z$ covers planes $z$ and $z+1$ modulo $n$. In the 33-word example, plane 0 shows three squares starting there and seven wrapping from layer 6. Together they occupy 40 of 49 cells. Across all seven planes, each word appears twice.
+- **Higher powers.** Fixing cell coordinates $t_3,\dots,t_d$ shows one cross section. A box appears if $x_i$ equals $t_i$ or $t_i-1$ modulo $n$ for every $i\geq3$. A single cross section can reveal a collision but cannot rule out collisions elsewhere.
+
+## What other views leave out
+
+Pair counts group the full set of words by the values in two positions. For example, the sets $\{000,002\}$ and $\{000,001\}$ give identical counts for their first two positions. Only the first set is independent.
+
+Torus assigns angles, in turns, of $a/n+c/n^2$ and $b/n+2c/n^2$ to the word $(a,b,c)$. For $n=7$, the two angles of $(6,5,6)$ fall just $1/49$ and $2/49$ turns short of a full revolution. The vertex lands close to $(0,0,0)$ on the surface, yet the middle symbols differ by two steps. There is no edge between the two vertices. In every view the coordinate rule decides adjacency.
+
 ## Comparing constructions
 
 Concatenating every word in one independent set with every word in another gives a **product**. Two distinct concatenations differ in at least one block, and that block separates them. For $C_7$, the power-7 example pairs 367 words of length five with 10 words of length two. Pairing the 367-word set with itself gives 134,689 words. [Itty, Rosin, Carstensen and Reichman](https://arxiv.org/abs/2607.21517) modified that product to fit **64 more words**.
@@ -43,6 +65,6 @@ These examples come from the [catalog](../src/data/catalog.ts). Each decimal is 
 
 ## Checking a claim
 
-The [verifier](../src/math/cycles.ts) checks coordinate ranges, dimensions, duplicates and edges. For larger sets it marks the cells of a box $\prod_i \{x_i, x_i+1 \bmod n\}$ for each word $x$. Two boxes overlap exactly when the words coincide or share an edge. Run `npm test` to check every catalog entry. The [data credits](../public/constructions/credits.txt) trace each file to its source. The catalog marks a set as `exact` when its size matches the independence number proved for that power, as [summarized by Mathew and Östergård](https://arxiv.org/pdf/1504.01472#page=7).
+The [verifier](../src/math/cycles.ts) checks coordinate ranges, dimensions, duplicates and edges. For larger sets it marks the cells of each box and checks whether any cell has already been marked. Run `npm test` to check every catalog entry. The [data credits](../public/constructions/credits.txt) trace each file to its source. The catalog marks a set as `exact` when its size matches the independence number proved for that power, as [summarized by Mathew and Östergård](https://arxiv.org/pdf/1504.01472#page=7).
 
 To prove a size $m$ is **maximum**, you also need an upper bound for that power. One approach uses a Boolean variable $x_v$ for each vertex, a clause $\neg x_u \lor \neg x_v$ for each edge, and a constraint requiring at least $m+1$ selected vertices. A verified UNSAT proof for this unrestricted problem rules out a larger set. With pinned vertices, it only rules out larger sets containing those pins. A timeout leaves the question open.

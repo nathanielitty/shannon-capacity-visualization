@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen, ChartNoAxesCombined, Layers, Orbit, SquareTerminal } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { verifiedVertices } from './data/verified'
 import { catalog } from './data/catalog'
 import { type Vertex } from './math/cycles'
@@ -11,10 +11,10 @@ import ImportSet from './components/ImportSet'
 import { Bounds, Constructions, Guide } from './components/Library'
 
 const tabs = {
-  explorer: ['Explorer', Orbit],
-  constructions: ['Constructions', Layers],
-  bounds: ['Bounds', ChartNoAxesCombined],
-  sat: ['SAT Lab', SquareTerminal],
+  explorer: 'Explorer',
+  constructions: 'Constructions',
+  bounds: 'Bounds',
+  sat: 'SAT Lab',
 } as const
 type Tab = keyof typeof tabs
 const initial = catalog.find((c) => c.id === '7-3')!
@@ -38,7 +38,7 @@ export default function App() {
     const label = restoreFocus.current
     restoreFocus.current = null
     if (!label || document.activeElement !== document.body) return
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.controls button'))
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.params button'))
     const target = buttons.find((button) => button.getAttribute('aria-label') === label)
     const next = target?.disabled
       ? target.closest('.stepper')?.querySelector<HTMLButtonElement>('button:enabled')
@@ -74,7 +74,7 @@ export default function App() {
       pending.current = control
       const entry = catalog.find((c) => c.n === n && c.d === d)
       const button = document.activeElement
-      const focusLabel = button?.closest('.controls') ? button.getAttribute('aria-label') : null
+      const focusLabel = button?.closest('.params') ? button.getAttribute('aria-label') : null
       setLoading(true)
       try {
         const vertices = entry ? await verifiedVertices(entry, control.signal) : []
@@ -111,7 +111,7 @@ export default function App() {
     }
   }, [load])
   useEffect(() => {
-    document.title = 'Shannon Atlas · ' + tabs[tab][0]
+    document.title = 'Shannon Atlas · ' + tabs[tab]
   }, [tab])
 
   function edit(vertices: Vertex[]) {
@@ -129,14 +129,15 @@ export default function App() {
       <header className="topbar">
         <a className="wordmark" href="#explorer">
           <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
-          Shannon Atlas
+          <span>
+            Shannon <i>Atlas</i>
+          </span>
         </a>
         <nav aria-label="Main">
           {(Object.keys(tabs) as Tab[]).map((t) => {
-            const [name, Icon] = tabs[t]
+            const name = tabs[t]
             return (
               <a key={t} href={'#' + t} aria-current={tab === t ? 'page' : undefined}>
-                <Icon />
                 {name}
               </a>
             )
@@ -164,7 +165,6 @@ export default function App() {
           {...graph}
           load={load}
           onImport={onImport}
-          onGuide={() => setDialog('help')}
           onBounds={() => (location.hash = 'bounds')}
           onEdit={edit}
         />
@@ -183,12 +183,12 @@ export default function App() {
         </Modal>
       )}
       {loading && (
-        <div className="loading panel" role="status">
+        <div className="loading" role="status">
           Loading construction…
         </div>
       )}
       {failure && (
-        <div className="loading panel" role="alert">
+        <div className="loading" role="alert">
           {failure}
           <button className="link-btn" onClick={() => setFailure('')}>
             Dismiss

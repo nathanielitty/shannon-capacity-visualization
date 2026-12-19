@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { initialCamera, type Camera, type Scene } from './geometry'
 import { draw, type Appearance, type ScreenPoint } from './render'
 
@@ -13,6 +13,8 @@ interface Props {
   onStop: () => void
   onPick: (index: number) => void
 }
+
+type Hint = { left: number; top: number; text: string; selected: boolean }
 
 export default function Viewport({
   scene,
@@ -29,47 +31,50 @@ export default function Viewport({
   const points = useRef<ScreenPoint[]>([])
   const camera = useRef<Camera>(initialCamera(scene.view))
   const pointer = useRef<{ x: number; y: number; distance: number; id: number } | null>(null)
-  const [hover, setHover] = useState(-1)
-  const [revision, redraw] = useState(0)
-  const start = useRef<number | null>(null)
+  const hover = useRef(-1)
+  const [hint, setHint] = useState<Hint | null>(null)
+  const redraw = useRef<() => void>(() => {})
   const flat = scene.view === 'Grid' || scene.dim === 1
+
+  const clearHint = useCallback(() => {
+    if (hover.current < 0) return
+    hover.current = -1
+    setHint(null)
+    redraw.current()
+  }, [])
 
   useEffect(() => {
     camera.current = initialCamera(scene.view)
-    start.current = reset ? -Infinity : null
   }, [reset, scene.view])
 
-  // Only the canvas updates during rotation. Stop requesting frames when stationary.
+  // Drag and hover events share a single frame request. Only the explicit
+  // rotation control requests another frame when the pointer is stationary.
   useEffect(() => {
     const el = canvas.current!
     const context = el.getContext('2d')!
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let frame = 0,
       last = 0,
       width = 0,
       height = 0
-    let dirty = true
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(render)
+    }
     function render(now: number) {
-      start.current ??= now
-      const time = reduced || flat ? 1 : Math.min(Math.max(0, now - start.current) / 850, 1)
-      const intro = 1 - (1 - time) ** 4
-      const turn = spin && hover < 0 && focus < 0 && !flat
-      if (turn && !dirty && now - last < 1000 / 50) {
-        frame = requestAnimationFrame(render)
-        return
-      }
-      if (turn && last) camera.current.azimuth += Math.min(48, now - last) * 0.00012
-      last = now
-      const cam = {
-        ...camera.current,
-        azimuth: camera.current.azimuth - 0.33 * (1 - intro),
-        zoom: zoom * (0.94 + intro * 0.06),
-      }
-      if (dirty || turn || time < 1) {
-        points.current = draw(context, scene, cam, width, height, appearance, focus, intro)
-        dirty = time < 1
-      }
-      if (time < 1 || turn) frame = requestAnimationFrame(render)
+      frame = 0
+      const turn = spin && hover.current < 0 && focus < 0 && !flat && !pointer.current
+      if (turn && last) camera.current.azimuth += Math.min(48, now - last) * 0.00017
+      last = turn ? now : 0
+      points.current = draw(
+        context,
+        scene,
+        { ...camera.current, zoom },
+        width,
+        height,
+        appearance,
+        focus,
+        hover.current,
+      )
+      if (turn) schedule()
     }
     function measure() {
       const rect = el.getBoundingClientRect()
@@ -80,12 +85,12 @@ export default function Viewport({
       if (el.width !== Math.round(width * ratio) || el.height !== Math.round(height * ratio)) {
         el.width = Math.round(width * ratio)
         el.height = Math.round(height * ratio)
-        context.setTransform(ratio, 0, 0, ratio, 0, 0)
       }
-      dirty = true
-      cancelAnimationFrame(frame)
-      render(performance.now())
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      clearHint()
+      schedule()
     }
+    redraw.current = schedule
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     measure()
@@ -100,17 +105,19 @@ export default function Viewport({
       observer.disconnect()
       el.removeEventListener('wheel', wheel)
     }
-  }, [scene, zoom, spin, hover, focus, appearance, revision, flat, onZoom, reset])
+  }, [scene, zoom, spin, focus, appearance, flat, onZoom, reset, clearHint])
 
   function hit(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
     let index = -1,
       best = Infinity
-    points.current.forEach(({ x, y, r, depth }, i) => {
-      if (!appearance.others && !scene.nodes[i]?.selected) return
+    points.current.forEach(({ x, y, r, depth, visible }, i) => {
+      if (!visible) return
       const dist = Math.hypot(x - e.clientX + rect.left, y - e.clientY + rect.top)
       if (dist > Math.max(r + 4, e.pointerType === 'touch' ? 14 : 8)) return
-      const score = dist - 2 * depth
+      // Match the paint order when a selected point covers another vertex.
+      const selected = scene.nodes[i]?.selected && appearance.highlight
+      const score = dist - depth * 0.5 - (selected && dist <= r ? r : 0)
       if (score < best) {
         best = score
         index = i
@@ -118,24 +125,43 @@ export default function Viewport({
     })
     return index
   }
-  const point = points.current[hover]
-  const node = scene.nodes[hover]
+
+  function preview(e: React.PointerEvent<HTMLCanvasElement>) {
+    const i = hit(e)
+    if (i === hover.current) return
+    const node = scene.nodes[i]
+    if (!node) return clearHint()
+    const { x, y } = points.current[i]
+    const text = '(' + node.tuple.join(', ') + ')'
+    const width = e.currentTarget.clientWidth
+    const inset = Math.min(width / 2, 24 + text.length * 4)
+    hover.current = i
+    setHint({
+      left: Math.max(inset, Math.min(width - inset, x)),
+      top: y,
+      text,
+      selected: node.selected,
+    })
+    redraw.current()
+  }
+
   return (
     <>
       <canvas
         tabIndex={0}
         aria-label="Graph. Use arrow keys to rotate, plus or minus to zoom, Enter to inspect the first point and bracket keys to step through points."
-        className={'scene' + (hover >= 0 ? ' over' : '') + (flat ? ' flat' : '')}
+        className={'scene' + (hint ? ' over' : '') + (flat ? ' flat' : '')}
         ref={canvas}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
           pointer.current = { x: e.clientX, y: e.clientY, distance: 0, id: e.pointerId }
+          clearHint()
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
           const p = pointer.current
           if (!p) {
-            if (e.pointerType !== 'touch') setHover(hit(e))
+            if (e.pointerType !== 'touch') preview(e)
             return
           }
           if (e.pointerId !== p.id) return
@@ -145,24 +171,23 @@ export default function Viewport({
           p.x = e.clientX
           p.y = e.clientY
           if (flat || p.distance < 4) return
-          setHover(-1)
           onStop()
-          camera.current.azimuth += dx * 0.008
-          camera.current.tilt += dy * 0.008
-          redraw((x) => x + 1)
+          const step = scene.view === 'Lattice' ? -0.008 : 0.008
+          camera.current.azimuth += dx * step
+          camera.current.tilt += dy * step
+          redraw.current()
         }}
         onPointerUp={(e) => {
           const p = pointer.current
           if (p?.id !== e.pointerId) return
-          if (p.distance < 5) {
-            setHover(-1)
-            onPick(hit(e))
-          }
+          if (p.distance < 5) onPick(hit(e))
           pointer.current = null
+          redraw.current()
         }}
-        onPointerLeave={() => setHover(-1)}
+        onPointerLeave={clearHint}
         onPointerCancel={() => {
           pointer.current = null
+          redraw.current()
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -177,17 +202,30 @@ export default function Viewport({
           if (e.key === '-') onZoom(zoom - 0.1)
           if (!flat && e.key.startsWith('Arrow')) {
             e.preventDefault()
+            clearHint()
             onStop()
+            const step = scene.view === 'Lattice' ? -0.2 : 0.2
             camera.current.azimuth +=
-              e.key === 'ArrowRight' ? 0.2 : e.key === 'ArrowLeft' ? -0.2 : 0
-            camera.current.tilt += e.key === 'ArrowDown' ? 0.2 : e.key === 'ArrowUp' ? -0.2 : 0
-            redraw((x) => x + 1)
+              e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0
+            camera.current.tilt += e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0
+            redraw.current()
           }
         }}
       />
-      {point && node && (
-        <div className="graph-tip" style={{ left: point.x, top: point.y }}>
-          <i className={node.selected ? 'dot amber' : 'dot'} />({node.tuple.join(', ')})
+      {hint && (
+        <div
+          className="graph-tip"
+          style={{
+            left: hint.left,
+            top: hint.top,
+            transform: hint.top < 60 ? 'translate(-50%, 14px)' : undefined,
+            maxWidth: 'calc(100% - 10px)',
+            whiteSpace: 'normal',
+            width: 'max-content',
+          }}
+        >
+          <i className={hint.selected ? 'dot' : 'dot other'} />
+          {hint.text}
         </div>
       )}
     </>

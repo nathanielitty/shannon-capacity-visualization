@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { AlertCircle, ChevronDown, FileText, FolderOpen, X } from 'lucide-react'
+import { AlertCircle, FileText, FolderOpen, X } from 'lucide-react'
 import type { Vertex } from '../math/cycles'
 import type { ImportRequest, ImportResult } from '../sat/import.worker'
 import '../import.css'
@@ -100,20 +100,18 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
                 </option>
               ))}
             </select>
-            <ChevronDown size={15} aria-hidden="true" />
           </label>
         ))}
       </div>
 
       <p id={hintId} className="import-hint">
-        Enter one vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`}{' '}
-        from 0 to {cycle - 1}. For SAT solver output, use the <code>v</code> lines from a model of
-        the exported CNF.
+        Use one vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from
+        0 to {cycle - 1}. For the exported CNF, paste the <code>v</code> lines from your SAT solver.
       </p>
 
       <div className="import-source">
         <div className="import-row">
-          <span>{file ? 'Selected file' : 'Paste text'}</span>
+          <span>{file ? 'Selected file' : 'Paste text or drop a file'}</span>
           <input
             ref={picker}
             hidden
@@ -173,7 +171,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
         </div>
       )}
       <div className="import-row import-footer">
-        <span>Checked locally · 8 MiB limit</span>
+        <span>Your browser checks files up to 8 MiB.</span>
         <button className="btn primary" disabled={busy || (!file && !text.trim())} type="submit">
           {busy ? 'Checking…' : 'Verify and open'}
         </button>

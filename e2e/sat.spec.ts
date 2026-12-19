@@ -35,7 +35,7 @@ test('checks a catalog witness and opens that construction in Explorer', async (
 
   await page.getByRole('button', { name: 'Open in Explorer' }).click()
   await expect(page).toHaveURL(/#explorer$/)
-  await expect(page.getByRole('complementary')).toContainText('18 / 81 vertices')
+  await expect(page.getByRole('complementary')).toContainText('18 of 81 vertices')
   await page.getByRole('button', { name: 'View vertices' }).click()
   await expect(page.getByRole('dialog')).toContainText('18 vertices')
 })

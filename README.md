@@ -2,9 +2,9 @@
 
 Three uses of a noisy seven-symbol channel can carry 33 distinguishable messages. Choosing three safe symbols independently each time gives only 27. Where do the extra six fit?
 
-Shannon Atlas lets you rotate the graph, inspect the 33 words and try moving them. It includes 29 independent sets in strong powers of odd cycles, from the five-cycle to a [134,753-word construction in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
+Shannon Atlas lets you trace a word from a graph to its numbered square, inspect the 33 words in a cube and try moving them. It includes 29 independent sets in strong powers of odd cycles, from the five-cycle to a [134,753-word construction in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
 
-![The seven-cycle cubed with the 33 independent vertices highlighted in orange](docs/explorer.png)
+![One layer of the 33-word construction on the seven-cycle, with its graph and numbered packing side by side](docs/explorer.png)
 
 ## Run locally
 
@@ -19,13 +19,21 @@ Open the local URL printed by Vite. The app runs in the browser. It needs no ser
 
 ## Three things to try
 
-1. **Inspect a conflict.** In Explorer, click a blue vertex to see which orange words block it. Remove one orange word and try to put another in its place. Switch to Grid to compare layers. With the canvas focused, use the arrow keys to rotate, + and − to zoom, Enter to select the first vertex, and [ and ] to step through vertices.
-2. **Compare positions in a long word.** In Constructions, open the 134,753-word example. Under **View vertices → Pair counts**, choose two positions. Select a cell to list matching words, then a word to locate it in the graph. For higher powers, the graph shows one slice at a time. Counts and bounds use the entire set.
+1. **Follow a square across a boundary.** Open the five-cycle at power two. In Graph, select 34. The four cells labeled 5 light up in two pieces, one at the top and one at the bottom. The graph and numbering follow [Mathew and Östergård, Figure 1](https://arxiv.org/pdf/1504.01472#page=3). Use the arrow keys to follow coordinates across either boundary and Enter to inspect a vertex.
+2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Packing to see the box from (5, 6, 6) wrap into plane 0. Switch to Cube to see all 33 words together.
 3. **Prove a maximum.** In SAT Lab, choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
+
+## Choosing a view
+
+Graph shows all edges in a two-dimensional layer. Its numbered squares belong to words that start in that layer. Packing shows a cross section of the actual boxes, including those that start elsewhere. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
+
+For power four and above, Pair counts opens first. Pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it in a cross section. The counts cover the whole set, but they lose information about the remaining coordinates. Every edit checks the full words.
+
+Cube and Torus show up to three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices. Torus shows periodicity. Its projection can place unrelated vertices close together.
 
 ## Bring a construction
 
-Choose **Import construction**, set the cycle length and power, then paste one vertex per line or choose a text file. For the five-cycle squared, try this set.
+Choose **Import a construction**, set the cycle length and power, then paste one vertex per line or choose a text file. For the five-cycle squared, try this set.
 
 ```text
 0 0
@@ -47,7 +55,7 @@ The local solver first checks available witnesses. For graphs of up to 512 verti
 
 ## Development
 
-React and TypeScript manage the interface. The [renderer](src/scene) projects a three-dimensional embedding onto Canvas. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle large construction checks, witness parsing and local SAT searches.
+React and TypeScript manage the interface. The [graph and packing views](src/scene) use SVG and keyboard-accessible HTML controls. Canvas handles the interactive three-dimensional views. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle large construction checks, witness parsing and local SAT searches.
 
 ```sh
 npm run lint

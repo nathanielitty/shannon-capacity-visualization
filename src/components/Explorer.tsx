@@ -1,61 +1,85 @@
-import VertexList from './VertexList'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Box,
   ChevronLeft,
   ChevronRight,
-  Grid3x3,
   Maximize,
   Minimize,
   Minus,
-  MousePointer2,
-  Move,
   Pause,
   Play,
   Plus,
   RotateCcw,
-  Torus,
   X,
-  ZoomIn,
 } from 'lucide-react'
 import { adjacent, type Vertex } from '../math/cycles'
+import { catalog } from '../data/catalog'
 import { digits, indexOf, makeScene, type View } from '../scene/geometry'
 import Viewport from '../scene/Viewport'
-import Controls, { vertexLabel, type ExplorerProps } from './Controls'
+import PaperGraph from '../scene/PaperGraph'
+import Packing from '../scene/Packing'
+import VertexList, { PairCounts, type Pair } from './VertexList'
+import Controls, { Parameters, vertexLabel, type ExplorerProps } from './Controls'
 import { count, Power } from './common'
 
-const views = { Torus, Lattice: Box, Grid: Grid3x3 }
+export type Layout = View | 'Graph' | 'Packing' | 'Pair counts'
+type Filter = { axes: Pair; cell: Pair }
+
+function dimensions(view: Layout, d: number) {
+  return Math.min(view === 'Lattice' || view === 'Torus' ? 3 : 2, d)
+}
+
+function planes(words: Vertex[], dim: number, d: number, n: number) {
+  if (dim === d) return [0]
+  return [...new Set(words.map((v) => indexOf(v.slice(dim), n)))].sort((a, b) => a - b)
+}
+
+// Start on a populated layer even when a sparse construction skips layer 0.
+function fullestLayer(words: Vertex[], n: number) {
+  const counts = Array<number>(n).fill(0)
+  for (const word of words) counts[word[2]]++
+  return counts.indexOf(Math.max(...counts))
+}
+
 export default function Explorer(props: ExplorerProps) {
   const { n, d, vertices, onEdit } = props
-  const [view, setView] = useState<View>('Torus')
+  const [view, setView] = useState<Layout>(d === 1 ? 'Grid' : d <= 3 ? 'Graph' : 'Pair counts')
   const [full, setFull] = useState(false)
-  const [list, setList] = useState(false)
+  const [list, setList] = useState<boolean | Filter>(false)
+  const [axes, setAxes] = useState<Pair>({ row: 1, col: 0 })
   const [zoom, changeZoom] = useState(1)
   const [reset, setReset] = useState(0)
   const [appearance, setAppearance] = useState({ edges: true, highlight: true, others: true })
-  const [spin, setSpin] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [spin, setSpin] = useState(false)
   const [sliceIndex, setSliceIndex] = useState<number | null>(null)
-  const [focus, setFocus] = useState(-1)
-  const dim = Math.min(view === 'Grid' ? 2 : 3, d)
+  // The inspected word can originate in a different layer to the displayed box.
+  const [current, inspect] = useState<Vertex>()
+  const canvasView = view === 'Torus' || view === 'Lattice' || view === 'Grid'
+  const dim = dimensions(view, d)
   const flat = view === 'Grid' || dim === 1
   const total = n ** d
   const edges = BigInt(total) * BigInt((3 ** d - 1) / 2)
-  const slices = useMemo(() => {
-    if (d === dim) return [0]
-    const ids = new Set(vertices.map((v) => indexOf(v.slice(dim), n)))
-    return [...ids].sort((a, b) => a - b)
-  }, [d, dim, n, vertices])
-  const index = sliceIndex ?? slices[0] ?? 0
+  const entry = catalog.find((c) => c.n === n && c.d === d)
+  const layouts: Layout[] =
+    d >= 3
+      ? ['Graph', 'Packing', 'Lattice', 'Pair counts', 'Torus']
+      : ['Graph', 'Packing', 'Lattice', 'Torus']
+  const slices = useMemo(
+    () => (view === 'Pair counts' ? [] : planes(vertices, dim, d, n)),
+    [view, d, dim, n, vertices],
+  )
+  const index =
+    sliceIndex ?? (view === 'Graph' && d === 3 ? fullestLayer(vertices, n) : (slices[0] ?? 0))
   const slice = useMemo(() => digits(index, n, d - dim), [n, d, dim, index])
   const scene = useMemo(
-    () => makeScene(n, dim, slice, vertices, view),
-    [n, dim, slice, vertices, view],
+    () => (canvasView ? makeScene(n, dim, slice, vertices, view) : null),
+    [n, dim, slice, vertices, view, canvasView],
   )
-  const current = scene.nodes[focus]
+  const focus = current ? indexOf(current.slice(0, dim), n) : -1
+  const members = useMemo(() => new Set(vertices.map((v) => indexOf(v, n))), [vertices, n])
+  const selected = current !== undefined && members.has(indexOf(current, n))
   const conflicts = useMemo(
-    () =>
-      !current || current.selected ? [] : vertices.filter((v) => adjacent(current.tuple, v, n)),
-    [current, vertices, n],
+    () => (!current || selected ? [] : vertices.filter((v) => adjacent(current, v, n))),
+    [current, selected, vertices, n],
   )
   const setZoom = useCallback(
     (v: number) => changeZoom(Math.min(2.5, Math.max(0.5, Math.round(v * 10) / 10))),
@@ -63,123 +87,106 @@ export default function Explorer(props: ExplorerProps) {
   )
   const center = () => {
     setZoom(1)
-    setFocus(-1)
+    inspect(undefined)
     setReset((x) => x + 1)
+    setSpin(false)
   }
-  const showView = (v: View) => {
+  const showView = (v: Layout) => {
+    if (view === v) return
+    const nextDim = dimensions(v, d)
+    const keepWord = current && v !== 'Pair counts'
+    const sameAxes = dim === nextDim && view !== 'Pair counts'
     setView(v)
-    center()
-    setSliceIndex(null)
+    setSpin(false)
+    setZoom(1)
+    if (!keepWord) inspect(undefined)
+    // A carried tile belongs to its origin layer, even when we inspected
+    // it from a different cross section. Follow its full coordinates.
+    setSliceIndex(keepWord ? indexOf(current.slice(nextDim), n) : sameAxes ? index : null)
   }
-  const select = (id: number) => {
-    setFocus(id)
-    if (id >= 0) setSpin(false)
+  const select = (word: Vertex | undefined) => {
+    inspect(word)
+    setSpin(false)
   }
-  const pick = (v: Vertex) => {
-    setSliceIndex(indexOf(v.slice(dim), n))
+  const pick = (word: Vertex) => {
+    if (view === 'Pair counts') setView('Packing')
+    setSliceIndex(indexOf(word.slice(dim), n))
     setAppearance((a) => ({ ...a, highlight: true }))
-    center()
-    select(indexOf(v.slice(0, dim), n))
+    setZoom(1)
+    setReset((x) => x + 1)
+    select(word)
     setList(false)
     requestAnimationFrame(() =>
-      document.querySelector('.stage')?.scrollIntoView({ block: 'nearest' }),
+      document.querySelector('.inspector')?.scrollIntoView({ block: 'nearest' }),
     )
   }
   const changeSlice = (id: number) => {
     setSliceIndex(id)
-    setFocus(-1)
+    inspect(undefined)
   }
   const toggleVertex = () => {
-    const word = current.tuple
-    const updated = current.selected
-      ? vertices.filter((v) => indexOf(v, n) !== indexOf(word, n))
-      : [...vertices, word]
+    if (!current || conflicts.length) return
+    const currentId = indexOf(current, n)
+    const updated = selected
+      ? vertices.filter((v) => indexOf(v, n) !== currentId)
+      : [...vertices, current]
     setSliceIndex(index)
     onEdit(updated)
-    setFocus(-1)
+    inspect(undefined)
   }
-
   useEffect(() => {
-    const close = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || list) return
-      if (focus >= 0) setFocus(-1)
+    function escape(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || list || document.querySelector('[role="dialog"]')) return
+      if (current) inspect(undefined)
       else setFull(false)
     }
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('keydown', close)
-    }
-  }, [focus, list])
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [current, list])
   return (
     <main className={'explorer' + (full ? ' expanded' : '')}>
-      <section className={d > dim ? 'stage sliced' : 'stage'} aria-label="Graph explorer">
-        <Viewport
-          key={view + dim + index}
-          scene={scene}
-          appearance={appearance}
-          spin={spin}
-          zoom={zoom}
-          focus={focus}
-          reset={reset}
-          onZoom={setZoom}
-          onStop={() => setSpin(false)}
-          onPick={select}
-        />
-        <div className="stage-head">
-          <div className="identity">
-            <h1>
-              <Power n={n} d={d} />
-            </h1>
-            <span className="graph-counts">
-              {count(total)} vertices <b>·</b> {count(edges)} edges
+      <div className="stage-head">
+        <div className="identity">
+          <h1>
+            <Power n={n} d={d} />
+            <span>{props.custom ? 'Custom construction' : (entry?.name ?? 'Empty set')}</span>
+          </h1>
+          <span className="graph-counts">
+            {count(total)} vertices <b>·</b> {count(edges)} edges
+            <span className="mobile-total">
+              {' '}
+              <b>·</b> {count(vertices.length)} selected
             </span>
-          </div>
-          <div className="view-tools">
-            {d > 1 && (
-              <div className="segmented" aria-label="Graph layout">
-                {(Object.keys(views) as View[]).map((v) => {
-                  const Icon = views[v]
-                  return (
-                    <button
-                      key={v}
-                      title={v}
-                      aria-label={v}
-                      aria-pressed={v === view}
-                      onClick={() => showView(v)}
-                    >
-                      <Icon />
-                      <span>{v}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <button
-              className="icon-btn framed"
-              aria-label={full ? 'Exit expanded view' : 'Expand graph'}
-              title={full ? 'Exit expanded view' : 'Expand graph'}
-              onClick={() => setFull(!full)}
-            >
-              {full ? <Minimize /> : <Maximize />}
-            </button>
-          </div>
-        </div>
-        <div className="legend">
-          <span>
-            <i className="dot amber" />
-            Independent set
-          </span>
-          <span>
-            <i className="dot" />
-            Other vertices
           </span>
         </div>
-        {d > dim && (
-          <div className="slices framed">
+        <Parameters {...props} />
+      </div>
+      <section className="stage" aria-label="Graph explorer">
+        <div className="stage-tools">
+          {d > 1 && (
+            <div className="view-tools segmented" role="group" aria-label="Graph layout">
+              {layouts.map((v) => (
+                <button key={v} aria-pressed={v === view} onClick={() => showView(v)}>
+                  {v === 'Lattice' && d >= 3 ? 'Cube' : v}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            className="icon-btn expand"
+            onClick={() => setFull(!full)}
+            aria-label={full ? 'Exit expanded view' : 'Expand graph'}
+            title={full ? 'Exit expanded view' : 'Expand graph'}
+          >
+            {full ? <Minimize /> : <Maximize />}
+          </button>
+        </div>
+        {view !== 'Pair counts' && d > dim && (canvasView || d > 3) && (
+          <div className="slices">
             <button
               className="icon-btn"
               aria-label="Previous slice"
-              disabled={!index}
+              disabled={index === 0}
               onClick={() => changeSlice(index - 1)}
             >
               <ChevronLeft />
@@ -203,7 +210,6 @@ export default function Explorer(props: ExplorerProps) {
                 }}
               />
             </label>
-            <span title="Fixed trailing coordinates">{vertexLabel(slice)}</span>
             <button
               className="icon-btn"
               aria-label="Next slice"
@@ -212,109 +218,171 @@ export default function Explorer(props: ExplorerProps) {
             >
               <ChevronRight />
             </button>
-            {slices.length > 1 && (
+            {slices.some((x) => x !== index) && (
               <button
-                className="next-used"
+                className="link-btn"
+                title="Next slice with a word origin"
                 onClick={() => changeSlice(slices.find((x) => x > index) ?? slices[0])}
               >
-                Next occupied
+                Next with origins
               </button>
             )}
+            <span>
+              {view === 'Packing' ? 'Fixed cell coordinates' : 'Fixed word coordinates'}{' '}
+              <code>{vertexLabel(slice)}</code>
+            </span>
           </div>
         )}
+        {view === 'Graph' && (
+          <PaperGraph
+            key={index}
+            n={n}
+            vertices={vertices}
+            fixed={slice}
+            selected={current}
+            select={select}
+            changeSlice={changeSlice}
+            openExample={() => props.load(5, 2)}
+            showEdges={appearance.edges}
+          />
+        )}
+        {view === 'Packing' && (
+          <Packing
+            n={n}
+            vertices={vertices}
+            fixed={slice}
+            changeSlice={changeSlice}
+            select={select}
+            selected={current}
+          />
+        )}
+        {view === 'Pair counts' && (
+          <div className="pair-view">
+            <PairCounts
+              vertices={vertices}
+              n={n}
+              d={d}
+              {...axes}
+              choose={(cell) => setList({ axes, cell })}
+              setAxis={setAxes}
+            />
+          </div>
+        )}
+        {scene && (
+          <>
+            <div className="graph-scene">
+              <Viewport
+                key={view + dim + index}
+                scene={scene}
+                appearance={appearance}
+                spin={spin && !list}
+                zoom={zoom}
+                focus={focus}
+                reset={reset}
+                onZoom={setZoom}
+                onStop={() => setSpin(false)}
+                onPick={(i) => select(scene.nodes[i]?.tuple)}
+              />
+            </div>
+            <div className="stage-footer">
+              <div className="legend">
+                <span>
+                  <i className="dot" />
+                  Independent set
+                </span>
+                <span>
+                  <i className="dot other" />
+                  Other vertices
+                </span>
+              </div>
+              <div className="transport">
+                {!flat && (
+                  <>
+                    <button
+                      className="play"
+                      aria-label={spin ? 'Pause rotation' : 'Start rotation'}
+                      aria-pressed={spin}
+                      onClick={() => {
+                        inspect(undefined)
+                        setSpin(!spin)
+                      }}
+                    >
+                      {spin ? <Pause /> : <Play />}
+                      {spin ? 'Pause' : 'Rotate'}
+                    </button>
+                    <span className="vr" />
+                  </>
+                )}
+                <button
+                  className="icon-btn"
+                  aria-label="Zoom out"
+                  disabled={zoom <= 0.5}
+                  onClick={() => setZoom(zoom - 0.1)}
+                >
+                  <Minus />
+                </button>
+                <output aria-label="Zoom">{Math.round(zoom * 100)}%</output>
+                <button
+                  className="icon-btn"
+                  aria-label="Zoom in"
+                  disabled={zoom >= 2.5}
+                  onClick={() => setZoom(zoom + 0.1)}
+                >
+                  <Plus />
+                </button>
+                <button
+                  className="icon-btn"
+                  title="Reset view"
+                  aria-label="Reset view"
+                  onClick={center}
+                >
+                  <RotateCcw />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
         {current && (
-          <div className="inspector panel" role="region" aria-label="Vertex details">
+          <div className="inspector" role="region" aria-label="Vertex details" aria-live="polite">
+            <div>
+              <strong>{vertexLabel(current)}</strong>
+              <p>
+                {conflicts.length ? (
+                  <>
+                    Adjacent to{' '}
+                    {conflicts.slice(0, 3).map((v) => (
+                      <button key={v.join()} className="conflict-link" onClick={() => pick(v)}>
+                        {vertexLabel(v)}
+                      </button>
+                    ))}
+                    {conflicts.length > 3 ? ' and ' + (conflicts.length - 3) + ' more' : ''} in the
+                    set.
+                  </>
+                ) : selected ? (
+                  'In the independent set.'
+                ) : (
+                  'No neighbors in the set.'
+                )}
+              </p>
+            </div>
+            {!conflicts.length && (
+              <button className="btn" onClick={toggleVertex}>
+                {selected ? 'Remove from set' : 'Add to set'}
+              </button>
+            )}
             <button
               className="icon-btn"
               aria-label="Close vertex details"
-              onClick={() => select(-1)}
+              onClick={() => select(undefined)}
             >
               <X />
             </button>
-            <strong>
-              <i className={'dot' + (current.selected ? ' amber' : '')} />
-              {vertexLabel(current.tuple)}
-            </strong>
-            <p>
-              {conflicts.length
-                ? 'Adjacent to ' +
-                  vertexLabel(conflicts[0]) +
-                  (conflicts.length > 1
-                    ? ' and ' + (conflicts.length - 1) + ' more in the set.'
-                    : ' in the set.')
-                : current.selected
-                  ? 'In the independent set.'
-                  : 'No neighbors in the set.'}
-            </p>
-            {!conflicts.length && (
-              <button className="btn" onClick={toggleVertex}>
-                {current.selected ? 'Remove from set' : 'Add to set'}
-              </button>
-            )}
           </div>
         )}
-        <div className="stage-footer">
-          <div className="transport framed">
-            {!flat && (
-              <>
-                <button
-                  className="play"
-                  aria-label={spin ? 'Pause rotation' : 'Start rotation'}
-                  aria-pressed={spin}
-                  onClick={() => {
-                    setFocus(-1)
-                    setSpin(!spin)
-                  }}
-                >
-                  {spin ? <Pause fill="currentColor" /> : <Play fill="currentColor" />} Auto-rotate
-                </button>
-                <span className="vr" />
-              </>
-            )}
-            <button
-              className="icon-btn"
-              aria-label="Zoom out"
-              disabled={zoom <= 0.5}
-              onClick={() => setZoom(zoom - 0.1)}
-            >
-              <Minus />
-            </button>
-            <output aria-label="Zoom">{Math.round(zoom * 100)}%</output>
-            <button
-              className="icon-btn"
-              aria-label="Zoom in"
-              disabled={zoom >= 2.5}
-              onClick={() => setZoom(zoom + 0.1)}
-            >
-              <Plus />
-            </button>
-            <span className="vr" />
-            <button
-              className="icon-btn"
-              title="Reset view"
-              aria-label="Reset view"
-              onClick={center}
-            >
-              <RotateCcw />
-            </button>
-          </div>
-          <div className="instructions">
-            {!flat && (
-              <span>
-                <Move /> Drag to rotate
-              </span>
-            )}
-            <span className="scroll">
-              <ZoomIn /> Scroll to zoom
-            </span>
-            <span>
-              <MousePointer2 /> Click a vertex to inspect
-            </span>
-          </div>
-        </div>
       </section>
       <Controls
         {...props}
+        view={view}
         openList={() => setList(true)}
         appearance={appearance}
         toggle={(k) =>
@@ -332,7 +400,14 @@ export default function Explorer(props: ExplorerProps) {
         }
       />
       {list && (
-        <VertexList n={n} d={d} vertices={vertices} pick={pick} close={() => setList(false)} />
+        <VertexList
+          n={n}
+          d={d}
+          vertices={vertices}
+          pick={pick}
+          filter={typeof list === 'object' ? list : undefined}
+          close={() => setList(false)}
+        />
       )}
     </main>
   )

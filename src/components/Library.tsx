@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, ChevronRight, ExternalLink, Upload } from 'lucide-react'
+import { ChevronRight, ExternalLink, Upload } from 'lucide-react'
 import { catalog } from '../data/catalog'
 import { theta } from '../math/cycles'
 import { count, Power } from './common'
@@ -23,7 +23,7 @@ function CycleFilter({
   return (
     <div className="filters" role="group" aria-label="Cycle length">
       {all && (
-        <button aria-pressed={!n} onClick={() => select(0)}>
+        <button className="filter-all" aria-pressed={!n} onClick={() => select(0)}>
           All
         </button>
       )}
@@ -40,7 +40,7 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
   const [n, setN] = useState(0)
   const entries = catalog.filter((c) => !n || c.n === n)
   return (
-    <main className="page">
+    <main className="page catalog-page">
       <div className="library-head">
         <div>
           <h1>Constructions</h1>
@@ -58,39 +58,49 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
       </div>
       <div className="filter-row">
         <CycleFilter n={n} select={setN} all />
-        <span>{entries.length} constructions</span>
+        <span aria-live="polite">{entries.length} constructions</span>
       </div>
-      <div className="library panel">
-        <div className="entry column-names">
-          <span>Graph</span>
-          <span>Construction</span>
-          <span>Set size</span>
-          <span>Lower bound</span>
-          <span>Source</span>
-        </div>
-        {entries.map((c) => (
-          <div className="entry" key={c.id}>
-            <span>
-              <Power n={c.n} d={c.d} />
-            </span>
-            <button
-              className="entry-title"
-              onClick={() => load(c.n, c.d)}
-              aria-label={'Open C' + c.n + ' power ' + c.d + ', ' + c.name}
-            >
-              {c.name}
-            </button>
-            <span className="entry-size">{count(c.size)}</span>
-            <span className="entry-root">{root(c.size, c.d).toFixed(6)}</span>
-            <a href={c.url} className="entry-source" target="_blank" rel="noreferrer">
-              {c.source} <ExternalLink />
-            </a>
-            <ChevronRight />
-          </div>
-        ))}
-      </div>
+      <table className="library" aria-label="Independent sets in strong powers of odd cycles">
+        <thead>
+          <tr>
+            <th scope="col">Graph</th>
+            <th scope="col">Construction</th>
+            <th scope="col">Set size</th>
+            <th scope="col">For this power</th>
+            <th scope="col">Capacity bound</th>
+            <th scope="col">Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((c) => (
+            <tr className="entry" key={c.id}>
+              <th scope="row">
+                <Power n={c.n} d={c.d} />
+              </th>
+              <td className="entry-name">
+                <button
+                  className="entry-title"
+                  onClick={() => load(c.n, c.d)}
+                  aria-label={'Open C' + c.n + ' power ' + c.d + ', ' + c.name}
+                >
+                  {c.name}
+                </button>
+              </td>
+              <td className="entry-size">{count(c.size)}</td>
+              <td className="entry-status">{c.exact ? 'Exact' : 'Lower bound'}</td>
+              <td className="entry-root">{root(c.size, c.d).toFixed(6)}</td>
+              <td className="entry-citation">
+                <a href={c.url} className="entry-source" target="_blank" rel="noreferrer">
+                  {c.source} <ExternalLink aria-hidden="true" />
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <p className="footnote">
-        Set size counts words in this construction. A larger set may exist.{' '}
+        “Exact” means the set has the largest possible size for this power. Otherwise, the set gives
+        a lower bound on that size. The capacity column shows the rounded root of each set size.{' '}
         <a target="_blank" rel="noreferrer" href={credits}>
           Data sources and credits
         </a>
@@ -114,14 +124,14 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
   const best = Math.max(...rows.map((r) => root(r.size, r.d)))
   const exact = Math.abs(upper - best) < 1e-12
   return (
-    <main className="page">
+    <main className="page bounds-page">
       <h1>Capacity bounds</h1>
       <p className="lede">
         How many messages can you send per use of a noisy channel, with no risk of confusion? Each
         construction gives a lower bound on that rate.
       </p>
       <CycleFilter n={n} select={setN} />
-      <section className="bounds-chart panel">
+      <section className="bounds-chart">
         <div className="chart-top">
           <h2>
             Shannon capacity of{' '}
@@ -131,12 +141,12 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
           </h2>
           <div>
             <span>
-              <i className="dot amber" />
-              Construction bound
+              <i className="lower-key" aria-hidden="true" />
+              Lower bound
             </span>
             <span>
-              <i className="dot" />
-              Lovász upper
+              <i className="upper-key" aria-hidden="true" />
+              Lovász upper bound <span className="mobile-upper">≈ {upper.toFixed(6)}</span>
             </span>
           </div>
         </div>
@@ -144,7 +154,7 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
           <span>Power</span>
           <span>Set size</span>
           <div>
-            <span>{base}</span>
+            <span>{Number.isInteger(base) ? base : base.toFixed(6)}</span>
             <span>{upper.toFixed(6)}</span>
           </div>
           <span>Root</span>
@@ -158,17 +168,19 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
               className="bound-row"
               onClick={() => (custom ? (location.hash = 'explorer') : load(n, d))}
               aria-label={'Open ' + (custom ? 'your set' : 'power ' + d)}
+              aria-describedby={'size-' + id + ' root-' + id}
             >
               <span>
                 {d}
                 {custom ? ' (yours)' : ''}
               </span>
-              <span>{count(size)}</span>
-              <span className="plot">
+              <span id={'size-' + id}>{count(size)}</span>
+              <span className="plot" aria-hidden="true">
                 <i style={{ width: percent + '%' }} />
               </span>
-              <span>{value.toFixed(6)}</span>
-              <ArrowUpRight />
+              <span className="bound-value" id={'root-' + id}>
+                {value.toFixed(6)}
+              </span>
             </button>
           )
         })}
@@ -228,42 +240,53 @@ export function Guide({ load }: OpenExample) {
   return (
     <div className="guide">
       <p>
-        A channel has seven symbols arranged in a ring. It can confuse neighbors, including 0 and 6.
-        You can safely send three messages in one use. Does that limit you to 27 messages in three
-        uses?
+        Start with the five-cycle. Pick any filled vertex. Its eight neighbors are the words you
+        could confuse with it. None of those neighbors belongs to the set.
       </p>
-      <h3>Try the 33-word set</h3>
+      <button className="btn" onClick={() => load(5, 2)}>
+        Open the five-cycle square <ChevronRight />
+      </button>
+      <h3>How to read the two figures</h3>
       <p>
-        Each point in <Power n={7} d={3} /> is a word of three symbols. Two different words share an
-        edge when their symbols are equal or neighbors in every position. The orange points form an
-        independent set. No two share an edge.
+        Read 21 as (2, 1). The first coordinate increases to the right and the second goes up.
+        Curved edges wrap around the grid. The graph and numbered squares follow{' '}
+        <a target="_blank" rel="noreferrer" href="https://arxiv.org/pdf/1504.01472#page=3">
+          Figure 1 in Mathew and Östergård
+        </a>
+        .
       </p>
       <p>
-        Drag to rotate, then select a point to see its neighbors. With the graph focused, press
-        Enter to inspect the first point and use [ and ] to move between points. Remove an orange
-        point and see where you can add one back. Changes stay in this tab until you load another
-        graph or reload the page.
+        In the five-cycle example, select 34. All four cells marked 5 belong to that word, even
+        though two appear at the bottom. Every box covers its starting symbol and the next symbol in
+        each position. Two distinct words share an edge exactly when their boxes overlap.
+      </p>
+      <h3>Where do 33 words fit?</h3>
+      <p>
+        Choosing three safe symbols independently on each of three uses of the seven-cycle gives 27
+        words. A coordinated choice gives 33.
       </p>
       <button className="btn" onClick={() => load(7, 3)}>
         Open the 33-word set <ChevronRight />
       </button>
-      <h3>Read a slice</h3>
       <p>
-        Torus and Lattice show up to three coordinates. Grid shows two and omits the lines that wrap
-        across the sides. The graph still wraps around. Each slice fixes all remaining coordinates.
-        The counts and bounds cover the whole set.
+        In Graph, choose layer 0. Three words start there. Switch to Packing and you’ll see seven
+        more boxes extending from layer 6. An empty cell alone doesn’t guarantee space for a box.
+        Select it to check the candidate against the full set.
       </p>
       <p>
-        Under <strong>View vertices</strong>, choose <strong>Pair counts</strong> to see how often
-        two positions take each pair of values. Select a cell, then a word, to jump to its slice.
+        Cube shows three coordinates at once. Drag to rotate, use + and − to zoom or press [ and ]
+        to step through vertices. In Torus the third coordinate shifts both angles, so screen
+        distance can be misleading. Pair counts summarize the full set by two positions. Select a
+        count to inspect the words behind it.
       </p>
       <h3>Check a claim</h3>
       <p>
-        A verified set gives a lower bound. To prove it is maximum for this power, rule out one more
-        vertex with no pins. Try the five-cycle at power two in <a href="#sat">SAT Lab</a> with
+        Verification checks independence. To prove the set is maximum for this power, rule out one
+        more vertex without pins. Try the five-cycle at power two in <a href="#sat">SAT Lab</a> with
         targets 5 and 6.
       </p>
       <p>
+        Download your edits before changing graphs or reloading.{' '}
         <a href={credits} target="_blank" rel="noreferrer">
           Data sources and credits
         </a>

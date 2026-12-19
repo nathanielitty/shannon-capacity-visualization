@@ -7,8 +7,6 @@ import {
   CircleX,
   Download,
   FileUp,
-  Play,
-  FileCheck2,
   X,
 } from 'lucide-react'
 import type { Vertex } from '../math/cycles'
@@ -36,7 +34,7 @@ function EdgeClause({ n, d }: Pick<Problem, 'n' | 'd'>) {
   const [b, setB] = useState(false)
   const conflict = a && b
   return (
-    <div className="sat-demo" data-conflict={conflict}>
+    <figure className="sat-demo" data-conflict={conflict}>
       <div className="sat-edge">
         <button
           type="button"
@@ -64,11 +62,11 @@ function EdgeClause({ n, d }: Pick<Problem, 'n' | 'd'>) {
           )
         })}
       </div>
-      <div className="sat-clause-state" role="status">
+      <figcaption className="sat-clause-state" role="status">
         {conflict ? <X size={15} /> : <Check size={15} />}
-        {conflict ? 'Conflict · Both ends selected' : 'Edge clause satisfied'}
-      </div>
-    </div>
+        {conflict ? 'Both ends are selected. The clause fails.' : 'Edge clause satisfied'}
+      </figcaption>
+    </figure>
   )
 }
 
@@ -236,31 +234,14 @@ export default function SatLab(props: SatLabProps) {
 
   return (
     <main className="page sat-page">
-      <div className="sat-heading">
-        <div>
-          <h1>SAT Lab</h1>
-          <p className="lede">
-            Can you choose at least <span className="math">k</span> vertices without taking both
-            ends of an edge?
-          </p>
-        </div>
-        <button className="btn" disabled={busy} onClick={() => upload.current?.click()}>
-          <FileUp size={16} /> Load result
-        </button>
-        <input
-          ref={upload}
-          hidden
-          type="file"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void run(file)
-            event.target.value = ''
-          }}
-        />
-      </div>
+      <h1>SAT Lab</h1>
+      <p className="lede">
+        Can you choose at least <span className="math">k</span> vertices without taking both ends of
+        an edge?
+      </p>
 
       <div className="sat-layout">
-        <section className="panel sat-problem">
+        <section className="sat-problem">
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -327,10 +308,29 @@ export default function SatLab(props: SatLabProps) {
                   ? `Pin all ${count(props.vertices.length)} vertices from Explorer`
                   : 'Open a set on this graph in Explorer to pin it'}
             </label>
-            <button className="btn primary" disabled={!valid || busy} type="submit">
-              <Play size={15} fill="currentColor" />
-              {busy ? 'Checking…' : 'Check target'}
-            </button>
+            <div className="sat-actions">
+              <button className="btn primary" disabled={!valid || busy} type="submit">
+                {busy ? 'Checking…' : 'Check target'}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => upload.current?.click()}
+              >
+                <FileUp size={16} /> Load result
+              </button>
+              <input
+                ref={upload}
+                hidden
+                type="file"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (file) void run(file)
+                  event.target.value = ''
+                }}
+              />
+            </div>
           </form>
 
           <div className="sat-report" aria-live="polite">
@@ -340,23 +340,26 @@ export default function SatLab(props: SatLabProps) {
               <Outcome problem={problem} result={result} onOpen={props.onOpen} />
             ) : (
               <div>
-                <h3>
-                  <FileCheck2 size={17} /> How it works
-                </h3>
+                <h3>How it works</h3>
                 <p>
-                  The checker tries known constructions first, then searches graphs of up to{' '}
-                  {MAX_SEARCH_VERTICES} vertices. You can also load a saved JSON proof, a SAT model
-                  or a list of coordinates.
+                  The checker tries known constructions first. For graphs with up to{' '}
+                  {MAX_SEARCH_VERTICES} vertices, it can also search for a set or prove that none
+                  fits. An undecided result means the search stopped without a proof.
+                </p>
+                <p>
+                  Load a saved JSON proof to replay it, or check a SAT model or coordinate list
+                  against the current target.
                 </p>
               </div>
             )}
           </div>
         </section>
 
-        <section className="panel sat-encoding">
+        <section className="sat-encoding">
           <h2>SAT encoding</h2>
           <p>
-            Each vertex gets a Boolean variable. Toggle these neighbors to test one edge clause.
+            Each vertex has a Boolean variable. Select either end of this edge to see when the
+            clause holds.
           </p>
           <EdgeClause key={`${n}-${d}`} n={n} d={d} />
           {stats ? (
@@ -365,7 +368,9 @@ export default function SatLab(props: SatLabProps) {
                 {k > stats.vertices
                   ? 'The target exceeds the number of vertices, so the formula includes an empty clause.'
                   : `The formula includes ${count(stats.edges)} edge clauses and a counter requiring at least ${count(k)} selected ${k === 1 ? 'vertex' : 'vertices'}.`}
-                {pinned.length ? ` Unit clauses fix ${count(pinned.length)} pinned vertices.` : ''}
+                {pinned.length
+                  ? ` Unit clauses fix ${count(pinned.length)} pinned ${pinned.length === 1 ? 'vertex' : 'vertices'}.`
+                  : ''}
               </p>
               <dl className="sat-stats">
                 <div>
