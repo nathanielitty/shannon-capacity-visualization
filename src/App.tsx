@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, ChartNoAxesCombined, Layers, Orbit, SquareTerminal } from 'lucide-react'
 import { verifiedVertices } from './data/verified'
 import { catalog } from './data/catalog'
@@ -31,6 +31,21 @@ export default function App() {
   const [revision, bump] = useState(0)
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState('')
+  const restoreFocus = useRef<string | null>(null)
+  // Changing graphs remounts the explorer. Restore the stepper only after
+  // React commits its replacement, and never if the user moved on.
+  useLayoutEffect(() => {
+    const label = restoreFocus.current
+    restoreFocus.current = null
+    if (!label || document.activeElement !== document.body) return
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.controls button'))
+    const target = buttons.find((button) => button.getAttribute('aria-label') === label)
+    const next = target?.disabled
+      ? target.closest('.stepper')?.querySelector<HTMLButtonElement>('button:enabled')
+      : target
+    next?.focus({ preventScroll: true })
+  }, [revision])
+
   const pending = useRef<AbortController | null>(null)
 
   const open = useCallback((next: Graph) => {
@@ -59,23 +74,13 @@ export default function App() {
       pending.current = control
       const entry = catalog.find((c) => c.n === n && c.d === d)
       const button = document.activeElement
-      const focusLabel = button?.closest('.controls') && button.getAttribute('aria-label')
+      const focusLabel = button?.closest('.controls') ? button.getAttribute('aria-label') : null
       setLoading(true)
       try {
         const vertices = entry ? await verifiedVertices(entry, control.signal) : []
         if (!control.signal.aborted) {
+          restoreFocus.current = document.activeElement === button ? focusLabel : null
           open({ n, d, vertices })
-          if (focusLabel && document.activeElement === button)
-            requestAnimationFrame(() => {
-              const buttons = Array.from(
-                document.querySelectorAll<HTMLButtonElement>('.controls button'),
-              )
-              const target = buttons.find((el) => el.getAttribute('aria-label') === focusLabel)
-              const fallback = target
-                ?.closest('.stepper')
-                ?.querySelector<HTMLButtonElement>('button:enabled')
-              ;(target?.disabled ? fallback : target)?.focus({ preventScroll: true })
-            })
         }
       } catch {
         if (!control.signal.aborted) {
