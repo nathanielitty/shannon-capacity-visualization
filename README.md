@@ -1,25 +1,44 @@
 # Shannon capacity of odd cycles
 
-Explore independent sets in strong powers of odd cycles. The catalog includes 29 constructions, from the five-cycle to a [134,753-word set in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
+Look up an independent set for every odd cycle from $C_5$ through $C_{15}$ at powers 1 through 10. The site compares the constructions in this collection and their products. Newer results may exist, and references may be incomplete. Check the linked sources before citing a bound.
 
-![The seven layers of the 33-word set, with the graph of layer 4 on the left](docs/explorer.png)
+![Independent sets lookup for the third strong power of the seven-cycle](docs/lookup.png)
+
+## Finding a set
+
+- Choose **Cycle length** and **Strong power**, or use **All lower bounds** to pick a table entry. The preview highlights codewords on a coordinate grid. Above power three it fixes the remaining coordinates to a single slice.
+- **View** opens the actual codewords. TXT files contain one word per line. Above 150,000 words, the viewer reads one page at a time and a self-contained Python download prints the complete set. Redirect output to a file on a disk with enough free space.
+- **Shannon capacity** compares the best rates in this collection. Select the lower bound or codeword count to open the set that gives it.
+- **Explorer** keeps the graph, numbered table, packing, cube and pair counts. Its Polak and Schrijver shortcuts open the 367-word fifth power and the 3,670-word seventh-power product. Explorer draws the graph alone for sets above 150,000 words.
+
+## Graph files
+
+The dense adjacency matrix is a headerless CSV for graphs up to 2,500 vertices. Rows and columns use lexicographic order on zero-based tuples, with the last coordinate varying fastest. The diagonal is zero. The [Python 3 generator](public/odd_cycle.py) uses only the standard library and also works outside the lookup range.
+
+```sh
+python3 public/odd_cycle.py 7 3 > edges.csv
+python3 public/odd_cycle.py 7 3 --vertices > vertices.csv
+python3 public/odd_cycle.py 7 3 --matrix > matrix.csv
+```
+
+Each undirected edge appears once. Vertex IDs start at zero. For large powers, query individual words with `neighbors(n, word)`. A full matrix takes about $2n^{2d}$ bytes even when very few entries are nonzero.
 
 ## Run locally
 
-Use Node.js 22.12 or newer and npm.
+Use Node.js 22.12 or newer and npm. Tests also use Python 3.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The app runs in the browser. It needs no server-side solver or API key. Coordinates and solver files you import stay in the current tab. Download edits before switching graphs or refreshing.
+Open the local URL printed by Vite. The app runs in the browser. It needs no server-side solver or API key. Checks run locally. Opening a public GitHub issue draft shares the included coordinates or file link with GitHub. Download edits before switching graphs or refreshing.
 
-## Three things to try
+## Three things to try in Explorer
 
 1. **Follow a square across a boundary.** Open the five-cycle at power two. In Graph, select 34. The four cells labeled 5 light up in two pieces, one at the top and one at the bottom. The graph and numbering follow [Mathew and Östergård, Figure 1](https://arxiv.org/pdf/1504.01472#page=3). Use the arrow keys to follow coordinates across either boundary and Enter to inspect a vertex.
 2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Packing to see the box from (5, 6, 6) wrap into plane 0. Switch to Cube to see all 33 words together.
-3. **Prove a maximum.** In Verify, choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
+3. **Prove a maximum.** From Explorer, open Verify and choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
 
 ## Choosing a view
 
@@ -31,11 +50,11 @@ The inspector checks a word against the entire set. Within the visible cube, an 
 
 In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. Counts cover the whole set and omit the other coordinates. The bottom-left cell has both coordinates equal to zero.
 
-Cube and Torus show up to three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices. Torus shows periodicity. Its projection can place unrelated vertices close together.
+Cube shows three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices.
 
-## Bring a construction
+## Check a set or suggest an update
 
-Choose **Import a construction**, set the cycle length and power, then paste one vertex per line or choose a text file. For the five-cycle squared, try this set.
+Choose **Check a set**, set the cycle length and power, then paste one vertex per line or choose a text file. For the five-cycle squared, try this set.
 
 ```text
 0 0
@@ -46,6 +65,10 @@ Choose **Import a construction**, set the cycle length and power, then paste one
 ```
 
 The checker rejects duplicates, out-of-range coordinates and adjacent pairs. A valid set of size $m$ in power $d$ gives the lower bound $m^{1/d}$ on Shannon capacity. **Verified** means the set is independent. The [mathematical notes](docs/mathematics.md) explain why proving optimality takes another argument.
+
+Choose **Suggest an update** to report corrections or propose a higher bound. The browser offers a lower-bound draft only if the set is independent and exceeds the listed size. Small sets go into the draft directly. For larger ones, include a public link to all coordinates. Sets over the browser limits use the [large set issue form](.github/ISSUE_TEMPLATE/large-set.yml) for manual review. The form becomes available on GitHub once it reaches the default branch.
+
+Maintainers should accept a new bound only after obtaining the full set, checking the claimed size, verifying independence and confirming its provenance. The website never publishes submissions automatically.
 
 ## SAT and proof formats
 
@@ -81,4 +104,4 @@ After deployment, check that `/robots.txt` and `/.well-known/security.txt` retur
 
 ## Research and data
 
-The catalog includes constructions from Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman, [Improved lower bounds for the Shannon capacity of odd cycles](https://arxiv.org/abs/2607.21517). The 33- and 108-word examples use [Artem Oktiabrev’s data](https://doi.org/10.5281/zenodo.22979509) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [data credits](public/constructions/credits.txt) for the full provenance and format changes. The bounds chart compares this collection. It does not track live records.
+The catalog includes constructions from Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman, [Improved lower bounds for the Shannon capacity of odd cycles](https://arxiv.org/abs/2607.21517). The 33- and 108-word examples use [Artem Oktiabrev’s data](https://doi.org/10.5281/zenodo.22979509) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [data credits](public/constructions/credits.txt) for the full provenance and format changes. The [mathematical notes](docs/mathematics.md) explain how to verify the compressed eighth-power construction for the 15-cycle.

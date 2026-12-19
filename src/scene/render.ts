@@ -1,4 +1,4 @@
-import { rotation, torusRadii, type Point, type Scene, type Camera } from './geometry'
+import { rotation, type Scene, type Camera } from './geometry'
 
 const defaultPalette = { paper: '#faf9f5', ink: '#24211d', accent: '#bc3b21', muted: '#68635b' }
 
@@ -44,41 +44,6 @@ function cubeScale(scene: Scene, width: number, height: number) {
     (width - 92) / (side * Math.sqrt(2)),
     (height - 46) / (side * Math.sqrt(scene.dim)),
   )
-}
-
-const focal = 4.8
-const torusLift = 0.056
-
-// Fit the continuous surface, so spinning a sparse grid never changes its scale.
-function torusScale(normal: Point, cx: number, cy: number, markerScale: (size: number) => number) {
-  const { ring, tube } = torusRadii
-  function fits(size: number, axis: number, room: number) {
-    // A screen edge at distance 'room' gives a plane in camera space:
-    // size * coordinate + (room / focal) * depth <= room - marker.
-    // The ring contributes its radius in the ring plane, the tube in all directions.
-    const slope = room / focal
-    const length = Math.hypot(size, slope)
-    const axial = axis * size + normal[2] * slope
-    const radial = Math.sqrt(Math.max(0, length ** 2 - axial ** 2))
-    const marker = 8 * markerScale(size) * 1.15
-    return ring * radial + tube * length + marker <= room
-  }
-  let low = 0
-  let high = Math.min(cx * 0.88, cy * 1.02)
-  for (let i = 0; i < 12; i++) {
-    const size = i === 0 ? high : (low + high) / 2
-    const lift = torusLift * size
-    if (
-      fits(size, normal[0], cx - 4) &&
-      fits(size, -normal[0], cx - 4) &&
-      fits(size, normal[1], cy - 4 + lift) &&
-      fits(size, -normal[1], cy - 4 - lift)
-    ) {
-      if (i === 0) return high
-      low = size
-    } else high = size
-  }
-  return low
 }
 
 function scales(
@@ -153,14 +118,12 @@ function edges(
   ctx: CanvasRenderingContext2D,
   scene: Scene,
   points: ScreenPoint[],
-  size: number,
   options: Appearance,
   focus: number,
   ink: string,
 ) {
   const { nodes, view, dim, n } = scene
   const cube = view === 'Lattice' && dim > 1
-  const torus = view === 'Torus' && dim > 1
   const near = new Set<number>()
   if (focus < 0 && (!options.edges || !options.others)) return near
   const bands: number[][] = Array.from({ length: 16 }, () => [])
@@ -179,7 +142,7 @@ function edges(
     let changed = 0,
       boundaries = 0,
       wrap = false
-    if (!torus && dim > 1) {
+    if (dim > 1) {
       for (let axis = 0; axis < dim; axis++) {
         const u = nodes[a].tuple[axis],
           v = nodes[b].tuple[axis]
@@ -202,11 +165,7 @@ function edges(
         else if (boundaries || dim === 2) band = 3 + Math.floor(depth * 5)
         else band = 1 + Math.floor(depth * 3)
       } else {
-        let weight = ((p.light + q.light) / 2) ** 1.85
-        if (torus && dim === 3) {
-          const length = (Math.hypot(p.x - q.x, p.y - q.y) * n) / size
-          weight *= 0.68 * (0.14 + 1.42 / (1 + Math.pow(length / 2.5, 3.5)))
-        }
+        const weight = ((p.light + q.light) / 2) ** 1.85
         band = Math.min(14, Math.floor(weight * 14))
       }
       bands[band].push(i)
@@ -255,36 +214,26 @@ export function draw(
   const { paper, ink, accent, muted } = palette
   const { nodes, view, dim, n } = scene
   const flat = view === 'Grid' || dim === 1
-  const torus = view === 'Torus' && !flat
   const cube = view === 'Lattice' && !flat
   const turn = rotation(view, camera, dim)
   const markerScale = (size: number) =>
     Math.min(1.4, Math.max(0.69, size / (cube ? 252 : 295))) * (dim === 3 ? 7 / n : 12 / n)
   const cx = width / 2
   const cy = height / 2
-  const fit = cube
-    ? cubeScale(scene, width, height)
-    : torus
-      ? torusScale(turn([0, 0, 1]), cx, cy, markerScale)
-      : Math.min(width, height) * 0.388
+  const fit = cube ? cubeScale(scene, width, height) : Math.min(width, height) * 0.388
   const size = Math.max(1, fit) * camera.zoom
   const base = markerScale(size)
   ctx.fillStyle = paper
   ctx.fillRect(0, 0, width, height)
-  const points = nodes.map(({ point, normal, selected }) => {
+  const points = nodes.map(({ point, selected }) => {
     const [x, y, z] = turn(point)
-    const scale = torus ? focal / (focal - z) : 1
-    const light = normal
-      ? Math.max(0.12, Math.min(1, 0.6 + z * 0.37 + turn(normal)[2] * 0.32))
-      : flat
-        ? 1
-        : 0.5 + z * 0.45
+    const light = flat ? 1 : 0.5 + z * 0.45
     const r = flat
       ? Math.min((size * 0.46) / (n - 1), 15)
-      : (selected && options.highlight ? 8 : 3) * base * (cube ? 1 + z * 0.18 : scale)
+      : (selected && options.highlight ? 8 : 3) * base * (1 + z * 0.18)
     return {
-      x: cx + size * x * scale,
-      y: cy + size * (y * scale - (torus ? torusLift : 0)),
+      x: cx + size * x,
+      y: cy + size * y,
       depth: z,
       light,
       r,
@@ -292,7 +241,7 @@ export function draw(
       paintOrder: 0,
     }
   })
-  const near = edges(ctx, scene, points, size, options, focus, ink)
+  const near = edges(ctx, scene, points, options, focus, ink)
   const order = points.map((_, i) => i)
   // Draw the independent set above unselected points, then the inspected vertex.
   const layer = (i: number) =>

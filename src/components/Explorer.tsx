@@ -20,7 +20,7 @@ function isSection(view: Layout) {
 }
 
 function dimensions(view: Layout, d: number) {
-  return Math.min(view === 'Lattice' || view === 'Torus' ? 3 : 2, d)
+  return Math.min(view === 'Lattice' ? 3 : 2, d)
 }
 
 export default function Explorer(props: ExplorerProps) {
@@ -36,7 +36,7 @@ export default function Explorer(props: ExplorerProps) {
   const [sliceIndex, setSliceIndex] = useState<number | null>(null)
   // The inspected word can originate in a different layer to the displayed box.
   const [current, inspect] = useState<Vertex>()
-  const canvasView = view === 'Torus' || view === 'Lattice' || view === 'Grid'
+  const canvasView = view === 'Lattice' || view === 'Grid'
   const dim = dimensions(view, d)
   const flat = view === 'Grid' || dim === 1
   const total = n ** d
@@ -44,8 +44,8 @@ export default function Explorer(props: ExplorerProps) {
   const entry = catalog.find((c) => c.n === n && c.d === d)
   const layouts: Layout[] =
     d >= 3
-      ? ['Graph', 'Table', 'Packing', 'Lattice', 'Pair counts', 'Torus']
-      : ['Graph', 'Table', 'Packing', 'Lattice', 'Torus']
+      ? ['Graph', 'Table', 'Packing', 'Lattice', 'Pair counts']
+      : ['Graph', 'Table', 'Packing', 'Lattice']
   const layers = useMemo(() => indexLayers(vertices, n, d), [vertices, n, d])
   const index = sliceIndex ?? layers.first
   const cube = index % layers.stride
@@ -136,12 +136,18 @@ export default function Explorer(props: ExplorerProps) {
         <div className="identity">
           <h1>
             <Power n={n} d={d} />
-            <span>{props.custom ? 'Custom construction' : (entry?.name ?? 'Empty set')}</span>
+            <span>
+              {props.custom
+                ? 'Custom construction'
+                : (entry?.name ?? (vertices.length ? 'Product construction' : 'Graph only'))}
+            </span>
           </h1>
           <span className="graph-counts">
-            <span className="mobile-total">
-              {count(vertices.length)} {vertices.length === 1 ? 'word' : 'words'} <b>·</b>{' '}
-            </span>
+            {vertices.length > 0 && (
+              <span className="mobile-total">
+                {count(vertices.length)} {vertices.length === 1 ? 'word' : 'words'} <b>·</b>{' '}
+              </span>
+            )}
             {count(total)} vertices <b>·</b> {count(edges)} edges
           </span>
         </div>

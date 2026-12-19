@@ -5,7 +5,7 @@ import { digits, indexOf, makeScene, rotation, initialCamera } from './geometry'
 
 describe('cycle embeddings', () => {
   it('keeps a distinct point for each word and draws each graph edge once', () => {
-    const scene = makeScene(7, 3, [], cube, 'Torus')
+    const scene = makeScene(7, 3, [], cube, 'Lattice')
     expect(scene.nodes).toHaveLength(343)
     expect(new Set(scene.nodes.map((v) => v.point.join())).size).toBe(343)
     expect(scene.nodes.filter((v) => v.selected)).toHaveLength(33)
@@ -42,13 +42,13 @@ describe('cycle embeddings', () => {
   })
   it.each([2, 3])('matches the graph axes in a front-facing %dD lattice', (dim) => {
     const scene = makeScene(7, dim, [], [], 'Lattice')
-    const project = rotation('Lattice', { ...initialCamera('Lattice'), azimuth: 0, tilt: 0 }, dim)
+    const project = rotation('Lattice', { ...initialCamera(), azimuth: 0, tilt: 0 }, dim)
     const [x, y] = project(scene.nodes[0].point)
     expect(project(scene.nodes[7 ** (dim - 1)].point)[0]).toBeGreaterThan(x)
     expect(project(scene.nodes[7 ** (dim - 2)].point)[1]).toBeLessThan(y)
   })
   it('preserves lengths while rotating the lattice', () => {
-    const turn = rotation('Lattice', initialCamera('Lattice'), 3)
+    const turn = rotation('Lattice', initialCamera(), 3)
     expect(Math.hypot(...turn([1, 2, 3]))).toBeCloseTo(Math.sqrt(14))
   })
 })

@@ -613,91 +613,17 @@ body:has(.explorer.expanded) {
   width: 40px;
   padding: 0;
 }
-.comparison {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  color: var(--muted);
+.related {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
   font-size: 14px;
 }
-.comparison strong {
-  display: block;
-  font: 480 clamp(20px, 1.6vw, 23px)/1.2 var(--display);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--text);
-  margin-top: 4px;
+.controls .related h2 {
+  margin-bottom: 2px;
 }
-.comparison span + span strong {
-  color: var(--accent);
-}
-.interval {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  margin: 28px 4px 12px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font: 12px/16px var(--mono);
-}
-.interval span {
-  position: relative;
-  padding-top: 8px;
-  width: 0;
-  display: flex;
-  justify-content: center;
-}
-.interval span:before {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  width: 1px;
-  height: 4px;
-  background: var(--rule);
-}
-.interval span:first-child {
-  justify-content: flex-start;
-}
-.interval span:last-of-type {
-  justify-content: flex-end;
-}
-.interval:before,
-.interval:after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-}
-.interval:before {
-  left: var(--lo);
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.interval:after {
-  left: var(--hi);
-  height: 24px;
-  border-left: 2px dashed var(--accent);
-}
-.interval .lower-line {
-  content: '';
-  position: absolute;
-  height: 2px;
-  top: -1.5px;
-  left: 0;
-  background: var(--ink);
-  width: var(--lo);
-}
-.equation {
-  font-size: 14px;
-  color: var(--muted);
-}
-.equation span {
-  font: 14px var(--mono);
-  color: var(--text);
-  margin-left: 4px;
+.controls .related .link-btn {
+  margin: 0;
 }
 .toggle {
   display: flex;

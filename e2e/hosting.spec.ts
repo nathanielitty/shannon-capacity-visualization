@@ -23,7 +23,7 @@ test('the production policy allows the theme, graph, dialog and verification wor
   page.on('console', (msg) => {
     if (/content security policy/i.test(msg.text())) violations.push(msg.text())
   })
-  const response = await page.goto('/')
+  const response = await page.goto('/#explorer')
   const headers = response!.headers()
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
   expect(headers['content-security-policy']).not.toContain("'unsafe-inline'")

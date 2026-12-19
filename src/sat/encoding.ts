@@ -190,7 +190,7 @@ export function parseWitness(
   }
   const maxVertices = maxImportVertices(n, d)
   const vertices: Vertex[] = []
-  const selected = new Set<number>()
+  const selected = new Map<number, number>()
   const assigned = new Set<number>()
   function add(vertex: Vertex) {
     if (vertices.length >= maxVertices) {
@@ -199,8 +199,12 @@ export function parseWitness(
       )
     }
     const id = vertexId(vertex, n)
-    if (selected.has(id)) throw new Error(`Vertex (${vertex.join(', ')}) appears twice.`)
-    selected.add(id)
+    const first = selected.get(id)
+    if (first !== undefined)
+      throw new Error(
+        `Vertex (${vertex.join(', ')}) appears twice, in rows ${first} and ${vertices.length + 1}.`,
+      )
+    selected.set(id, vertices.length + 1)
     vertices.push(vertex)
   }
 
@@ -227,7 +231,13 @@ export function parseWitness(
       terminated = false
     }
     if (!model) {
-      add(parseCoordinates(line, d))
+      try {
+        add(parseCoordinates(line, d))
+      } catch (error) {
+        if (error instanceof Error)
+          throw new Error(`Row ${vertices.length + 1}. ${error.message}`, { cause: error })
+        throw error
+      }
       continue
     }
 
@@ -260,6 +270,12 @@ export function parseWitness(
       throw new Error(`Missing pinned vertex (${pin.join(', ')}).`)
   }
   const check = verify(vertices, n, d)
+  if (check.conflict) {
+    const [a, b] = check.conflict
+    throw new Error(
+      `Rows ${a + 1} and ${b + 1} are adjacent. Check (${vertices[a].join(', ')}) and (${vertices[b].join(', ')}).`,
+    )
+  }
   if (!check.valid) throw new Error(check.error ?? 'The vertices are not independent.')
   return vertices
 }

@@ -24,7 +24,7 @@ describe('canvas input', () => {
   })
 
   it('does not select an invisible point on an empty slice', () => {
-    const scene = makeScene(5, 2, [1], [[1, 1, 2]], 'Torus')
+    const scene = makeScene(5, 2, [1], [[1, 1, 2]], 'Lattice')
     expect(keyboardPick(scene, false, -1, ']')).toBe(-1)
   })
 })

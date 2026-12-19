@@ -53,7 +53,7 @@ export default function Viewport({
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const points = useRef<ScreenPoint[]>([])
-  const camera = useRef<Camera>(initialCamera(scene.view))
+  const camera = useRef<Camera>(initialCamera())
   const pointer = useRef<Gesture | null>(null)
   const hover = useRef(-1)
   const [hint, setHint] = useState<Hint | null>(null)
@@ -70,7 +70,7 @@ export default function Viewport({
   }, [])
 
   useEffect(() => {
-    camera.current = initialCamera(scene.view)
+    camera.current = initialCamera()
   }, [reset, scene.view])
 
   // Drag and hover events share a single frame request. Only the explicit

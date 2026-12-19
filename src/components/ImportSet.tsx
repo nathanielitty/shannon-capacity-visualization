@@ -1,12 +1,15 @@
 import { useId, useRef, useState } from 'react'
-import { AlertCircle, FileText, FolderOpen, X } from 'lucide-react'
+import { AlertCircle, CircleCheck, FileText, FolderOpen, X } from 'lucide-react'
 import { useWorkerTask } from './useWorkerTask'
-import { cycles, powers } from './common'
+import { count, cycles, powers } from './common'
+import { boundFor } from '../data/bounds'
+import { maxImportVertices } from '../sat/encoding'
 import type { Vertex } from '../math/cycles'
 import type { ImportRequest, ImportResult } from '../sat/import.worker'
 import '../import.css'
 
 interface ImportSetProps {
+  suggest?: (n: number, d: number, vertices: Vertex[]) => void
   n: number
   d: number
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
@@ -17,12 +20,18 @@ function example(d: number) {
   return [0, 1, 2].map((x) => [x, 2 * x, ...Array(d - 2).fill(0)].join(' ')).join('\n')
 }
 
-export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
+export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
   const [cycle, setCycle] = useState(n)
   const [power, setPower] = useState(d)
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
+  const [checked, setChecked] = useState<Vertex[]>()
+  const current = boundFor(cycle, power).size
+  function reset() {
+    setError('')
+    setChecked(undefined)
+  }
   const { task, run, cancel } = useWorkerTask()
   const busy = task !== null
   const picker = useRef<HTMLInputElement>(null)
@@ -30,7 +39,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
 
   function submit() {
     if (busy) return
-    setError('')
+    reset()
     run<ImportRequest, ImportResult>({
       name: 'import',
       start: () =>
@@ -38,6 +47,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
       request: { n: cycle, d: power, source: file ?? text },
       complete(data) {
         if ('error' in data) setError(data.error)
+        else if (suggest) setChecked(data.vertices)
         else onOpen(cycle, power, data.vertices)
       },
       failed: () => setError('Could not check this construction. Try again.'),
@@ -52,7 +62,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
         event.preventDefault()
         submit()
       }}
-      onChange={() => setError('')}
+      onChange={reset}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) event.preventDefault()
       }}
@@ -61,7 +71,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
         event.preventDefault()
         if (busy) return
         setFile(event.dataTransfer.files[0])
-        setError('')
+        reset()
       }}
     >
       <div className="import-selectors">
@@ -89,7 +99,12 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
 
       <p id={hintId} className="import-hint">
         One vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from 0 to{' '}
-        {cycle - 1}. For a SAT model, paste the solver’s <code>v</code> lines.
+        {cycle - 1}.{' '}
+        {!suggest && (
+          <>
+            For a SAT model, paste the solver’s <code>v</code> lines.
+          </>
+        )}
       </p>
 
       <div className="import-source">
@@ -126,7 +141,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
               aria-label="Remove file"
               onClick={() => {
                 setFile(null)
-                setError('')
+                reset()
               }}
             >
               <X aria-hidden="true" />
@@ -135,7 +150,7 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
         ) : (
           <textarea
             className="field"
-            aria-label="Vertices or SAT model"
+            aria-label={suggest ? 'Codewords' : 'Vertices or SAT model'}
             aria-describedby={hintId}
             aria-invalid={Boolean(error)}
             value={text}
@@ -153,18 +168,49 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
           <span>{error}</span>
         </div>
       )}
-      <div className="import-row import-footer">
-        {busy ? (
-          <button type="button" className="link-btn" onClick={cancel}>
-            Cancel
+      {checked ? (
+        <div className="check-result" role="status">
+          <CircleCheck />
+          <div>
+            <strong>
+              Independent set · {count(checked.length)}{' '}
+              {checked.length === 1 ? 'codeword' : 'codewords'}
+            </strong>
+            <p>No duplicates or adjacent pairs. The listed bound is {count(current)}.</p>
+            <div className="check-actions">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => onOpen(cycle, power, checked)}
+              >
+                Open in Explorer
+              </button>
+              {suggest && checked.length > current && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => suggest(cycle, power, checked)}
+                >
+                  Suggest this bound
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="import-row import-footer">
+          {busy ? (
+            <button type="button" className="link-btn" onClick={cancel}>
+              Cancel
+            </button>
+          ) : (
+            <span>8 MiB · {count(maxImportVertices(cycle, power))} words max.</span>
+          )}
+          <button className="btn primary" disabled={busy || (!file && !text.trim())} type="submit">
+            {busy ? 'Checking…' : suggest ? 'Check independent set' : 'Verify and open'}
           </button>
-        ) : (
-          <span>File limit 8 MiB</span>
-        )}
-        <button className="btn primary" disabled={busy || (!file && !text.trim())} type="submit">
-          {busy ? 'Checking…' : 'Verify and open'}
-        </button>
-      </div>
+        </div>
+      )}
     </form>
   )
 }

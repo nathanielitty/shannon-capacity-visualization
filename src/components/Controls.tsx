@@ -1,6 +1,6 @@
-import { Check, RotateCcw, Download, ExternalLink, Info, List, Upload } from 'lucide-react'
+import { Check, RotateCcw, Download, ExternalLink, List, Upload } from 'lucide-react'
 import { catalog, defaultConstruction } from '../data/catalog'
-import { attainsPentagonBound, theta, type Vertex } from '../math/cycles'
+import type { Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
 import type { Appearance } from '../scene/render'
 import { count, decimal, Stepper, cycles, powers } from './common'
@@ -16,7 +16,6 @@ export interface ExplorerProps extends Graph {
   load: (n: number, d: number) => void
   onImport: () => void
   onEdit: (v: Vertex[]) => void
-  onBounds: () => void
 }
 export const vertexLabel = (vertex: Vertex) => '(' + vertex.join(', ') + ')'
 
@@ -67,27 +66,6 @@ export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load
   )
 }
 
-function CapacityInterval({ lower, upper }: { lower: number; upper: number }) {
-  // Round the scale outward. The markers use the full precision of the bounds.
-  const start = Math.floor(Math.min(lower, upper))
-  const end = Math.ceil(upper * 10) / 10
-  const position = (value: number) => (100 * (value - start)) / (end - start) + '%'
-  const divisions = Math.round((end - start) * 10)
-  const steps = divisions <= 5 ? divisions : 4
-  return (
-    <div
-      className="interval"
-      aria-hidden="true"
-      style={{ '--lo': position(lower), '--hi': position(upper) } as React.CSSProperties}
-    >
-      {Array.from({ length: steps + 1 }, (_, i) => (
-        <span key={i}>{Number((start + ((end - start) * i) / steps).toFixed(3))}</span>
-      ))}
-      <i className="lower-line" />
-    </div>
-  )
-}
-
 export default function Controls({
   n,
   d,
@@ -95,15 +73,13 @@ export default function Controls({
   custom,
   load,
   onImport,
-  onBounds,
   openList,
   canvasView,
   appearance,
   toggle,
 }: Props) {
   const size = vertices.length
-  const lower = size ** (1 / d),
-    upper = theta(n)
+  const lower = size ** (1 / d)
   const source = catalog.find((c) => c.n === n && c.d === d)
   return (
     <aside className="controls">
@@ -116,9 +92,11 @@ export default function Controls({
             </span>
           )}
         </h2>
-        <div className="set-size">
-          <strong>{count(size)}</strong> <span>of {count(n ** d)} vertices</span>
-        </div>
+        {(size > 0 || custom) && (
+          <div className="set-size">
+            <strong>{count(size)}</strong> <span>of {count(n ** d)} vertices</span>
+          </div>
+        )}
         {!custom && source && (
           <div className="attribution">
             <a
@@ -132,14 +110,19 @@ export default function Controls({
             </a>
           </div>
         )}
-        {(custom || !source) && (
+        {!custom && !source && (
+          <div className="attribution">
+            <a href={size ? '#sets' : '#codewords'}>
+              {size ? 'Product factors' : 'Set too large to draw. View codewords'}
+            </a>
+          </div>
+        )}
+        {custom && (
           <div className="attribution">
             {size ? 'Custom construction' : 'Select a vertex or import a set.'}
-            {source && (
-              <button className="link-btn" onClick={() => load(n, d)}>
-                Restore
-              </button>
-            )}
+            <button className="link-btn" onClick={() => load(n, d)}>
+              Restore
+            </button>
           </div>
         )}
         <div className="set-tools">
@@ -167,40 +150,18 @@ export default function Controls({
           </button>
         </div>
       </section>
-      <section>
-        <h2>
-          Shannon capacity{' '}
-          <button
-            className="info"
-            title="How bounds work"
-            aria-label="How bounds work"
-            onClick={onBounds}
-          >
-            <Info />
-          </button>
-        </h2>
-        <div className="comparison">
-          <span>
-            Set lower bound<strong>{size ? decimal(lower) : '—'}</strong>
-          </span>
-          <span>
-            Lovász upper bound<strong>{decimal(upper)}</strong>
-          </span>
-        </div>
-        {size > 0 && (
-          <>
-            <CapacityInterval lower={lower} upper={upper} />
-            <div className="equation">
-              {attainsPentagonBound(n, { size, d }) ? (
-                'Bounds coincide at √5'
-              ) : (
-                <>
-                  Gap to θ <span>{decimal(Math.max(0, upper - lower))}</span>
-                </>
-              )}
-            </div>
-          </>
-        )}
+      <section className="related">
+        {size > 0 && <p>Capacity lower bound ≈ {decimal(lower)}</p>}
+        <a href="#sat">Verify</a>
+      </section>
+      <section className="related">
+        <h2>Polak &amp; Schrijver</h2>
+        <button className="link-btn" onClick={() => load(7, 5)}>
+          367 words · Power 5
+        </button>
+        <button className="link-btn" onClick={() => load(7, 7)}>
+          3,670 words · Power 7 product
+        </button>
       </section>
       {canvasView && (
         <section className="display-options">

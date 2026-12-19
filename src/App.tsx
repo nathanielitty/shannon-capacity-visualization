@@ -1,32 +1,36 @@
-import { Activity, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Moon, Sun } from 'lucide-react'
-import { verifiedVertices } from './data/verified'
-import { catalog, defaultConstruction, references } from './data/catalog'
+import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MessageSquarePlus, Moon, Sun } from 'lucide-react'
+import { boundFor, cycles, loadBound, powers, type WordSet } from './data/bounds'
+import { defaultConstruction } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
 import type { Graph } from './components/Controls'
-import { Modal, cycles, powers } from './components/common'
+import { Modal } from './components/common'
 import Verify from './components/Verify'
 import ImportSet from './components/ImportSet'
-import { Bounds, Constructions } from './components/Library'
+import { Capacity, Lookup } from './components/Library'
+import SetChecker from './components/SetChecker'
 
 const tabs = {
+  sets: 'Independent sets',
+  bounds: 'Shannon capacity',
   explorer: 'Explorer',
-  constructions: 'Constructions',
-  bounds: 'Bounds',
   sat: 'Verify',
 } as const
 type Tab = keyof typeof tabs
-function routeGraph() {
-  const id = new URLSearchParams(location.search).get('graph')
-  if (!id) return null
-  const [n, d] = id.split('-').map(Number)
-  return cycles.includes(n) && powers.includes(d) && id === n + '-' + d ? id : null
-}
-
-const currentTab = (): Tab => {
+function route() {
   const hash = location.hash.slice(1)
-  return Object.hasOwn(tabs, hash) ? (hash as Tab) : 'explorer'
+  const id = new URLSearchParams(location.search).get('graph')
+  const [n, d] = (id ?? '').split('-').map(Number)
+  const valid = cycles.includes(n) && powers.includes(d) && id === n + '-' + d
+  // Preserve existing bare graph links and the original Explorer start graph.
+  const tab: Tab = Object.hasOwn(tabs, hash) ? (hash as Tab) : valid && !hash ? 'explorer' : 'sets'
+  const bound = valid
+    ? boundFor(n, d)
+    : tab === 'explorer' || tab === 'sat'
+      ? boundFor(defaultConstruction.n, defaultConstruction.d)
+      : boundFor(7, 3)
+  return { tab, bound, showWords: hash === 'codewords' }
 }
 
 function ThemeToggle() {
@@ -50,206 +54,168 @@ function ThemeToggle() {
 }
 
 export default function App() {
-  const [tab, setTab] = useState(currentTab)
-  // Restore a layer or pair selection on return without constructing an
-  // expensive hidden explorer for a direct link to the checker.
-  const [visitedExplorer, setVisitedExplorer] = useState(() => currentTab() === 'explorer')
-  const [importing, setImporting] = useState(false)
-  const [requested, restore] = useState(() => ({ id: routeGraph() }))
-  const activeId = useRef(requested.id)
-  const [graph, setGraph] = useState<Graph | null>(null)
+  const [{ tab, bound, showWords }, setRoute] = useState(route)
+  const { n, d } = bound
+  const [loaded, setLoaded] = useState<{ bound: typeof bound; words?: WordSet }>()
+  const [custom, setCustom] = useState<Graph>()
   const [revision, bump] = useState(0)
-  const [loading, setLoading] = useState(false)
-  const [failure, setFailure] = useState('')
+  const [dialog, setDialog] = useState<'import' | 'update' | 'check'>()
+  const [visited, setVisited] = useState(tab === 'explorer')
   const restoreFocus = useRef<string | null>(null)
-  // Changing graphs remounts the explorer. Restore the stepper only after
-  // React commits its replacement, and never if the user moved on.
-  useLayoutEffect(() => {
-    const label = restoreFocus.current
-    restoreFocus.current = null
-    if (!label || document.activeElement !== document.body) return
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.params button'))
-    const target = buttons.find((button) => button.getAttribute('aria-label') === label)
-    const next = target?.disabled
-      ? target.closest('.stepper')?.querySelector<HTMLButtonElement>('button:enabled')
-      : target
-    next?.focus({ preventScroll: true })
-  }, [revision])
-
-  const pending = useRef<AbortController | null>(null)
-
-  const open = useCallback((next: Graph) => {
-    pending.current?.abort()
-    setGraph(next)
-    bump((x) => x + 1)
-    setLoading(false)
-    setFailure('')
-    setImporting(false)
-    const url = new URL(location.href)
-    const id = next.n + '-' + next.d
-    activeId.current = next.custom || id === defaultConstruction.id ? null : id
-    if (activeId.current) url.searchParams.set('graph', activeId.current)
-    else url.searchParams.delete('graph')
-    history.replaceState(null, '', url)
-    if (currentTab() !== 'explorer') location.hash = 'explorer'
-    else if (next.custom) requestAnimationFrame(() => window.scrollTo(0, 0))
-  }, [])
-  const load = useCallback(
-    async (n: number, d: number) => {
-      pending.current?.abort()
-      const control = new AbortController()
-      pending.current = control
-      const entry = catalog.find((c) => c.n === n && c.d === d)
-      const button = document.activeElement
-      const focusLabel = button?.closest('.params') ? button.getAttribute('aria-label') : null
-      setFailure('')
-      setLoading(true)
-      try {
-        const vertices = entry ? await verifiedVertices(entry, control.signal) : []
-        if (!control.signal.aborted) {
-          restoreFocus.current = document.activeElement === button ? focusLabel : null
-          open({ n, d, vertices })
-        }
-      } catch {
-        if (!control.signal.aborted) {
-          setLoading(false)
-          setFailure(
-            'Could not load and verify those coordinates. Check your connection and try again.',
-          )
-        }
-      }
-    },
-    [open],
-  )
+  const checked = loaded?.bound === bound
+  const words = checked ? loaded.words : undefined
+  const own = custom?.n === n && custom.d === d ? custom : undefined
+  const graph = own ?? { n, d, vertices: words?.vertices ?? [], custom: !words }
+  const needsSet = tab !== 'bounds' && !checked
   useEffect(() => {
-    // A deep link can target any tab. Resolve its construction before mounting
-    // the form so that its initial target comes from the requested graph.
-    const id = requested.id ?? defaultConstruction.id
-    const [n, d] = id.split('-').map(Number)
-    const entry = catalog.find((c) => c.id === id)
+    if (!needsSet) return
     const controller = new AbortController()
-    const vertices = entry ? verifiedVertices(entry, controller.signal) : Promise.resolve([])
-    vertices
-      .then((vertices) => {
-        if (!controller.signal.aborted) setGraph({ n, d, vertices })
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return
-        setFailure('Could not verify this construction. Showing an empty set.')
-        setGraph({ n, d, vertices: [], custom: true })
-      })
+    loadBound(bound, controller.signal).then(
+      (words) => {
+        if (!controller.signal.aborted) setLoaded({ bound, words })
+      },
+      () => {
+        if (!controller.signal.aborted) setLoaded({ bound })
+      },
+    )
     return () => controller.abort()
-  }, [requested])
+  }, [bound, needsSet])
+
   useEffect(() => {
-    const change = () => {
-      pending.current?.abort()
-      setLoading(false)
-      const nextTab = currentTab()
-      setTab(nextTab)
-      setImporting(false)
-      const id = routeGraph()
-      if (nextTab === 'explorer' || id !== activeId.current)
-        setVisitedExplorer(nextTab === 'explorer')
-      if (id !== activeId.current) {
-        activeId.current = id
-        setFailure('')
-        setGraph(null)
-        restore({ id })
-        bump((x) => x + 1)
-      }
-      window.scrollTo(0, 0)
+    function change() {
+      const next = route()
+      if (next.tab === 'explorer') setVisited(true)
+      setRoute(next)
+      setDialog(undefined)
+      if (!next.showWords) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
     window.addEventListener('popstate', change)
     return () => {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('popstate', change)
-      pending.current?.abort()
     }
   }, [])
   useEffect(() => {
-    document.title = tabs[tab] + ' · Shannon capacity of odd cycles'
+    document.title = tabs[tab] + ' · Odd Cycles'
   }, [tab])
 
-  const edit = (vertices: Vertex[]) => {
-    if (!graph) return
-    pending.current?.abort()
-    setLoading(false)
-    activeId.current = null
+  function navigate(n: number, d: number, next: Tab, vertices?: Vertex[]) {
     const url = new URL(location.href)
-    url.searchParams.delete('graph')
+    url.searchParams.set('graph', n + '-' + d)
+    url.hash = next
     history.replaceState(null, '', url)
-    setGraph({ ...graph, vertices, custom: true })
+    setDialog(undefined)
+    setCustom(vertices ? { n, d, vertices, custom: true } : undefined)
+    setVisited(next === 'explorer')
+    setRoute(route())
+    bump((x) => x + 1)
   }
-  const onImport = () => {
-    pending.current?.abort()
-    setLoading(false)
-    setFailure('')
-    setImporting(true)
+  function load(n: number, d: number) {
+    restoreFocus.current = document.activeElement?.closest('.params')
+      ? document.activeElement.getAttribute('aria-label')
+      : null
+    if (checked && !words) setLoaded(undefined)
+    navigate(n, d, 'explorer')
   }
-  const onOpen = (n: number, d: number, vertices: Vertex[]) =>
-    open({ n, d, vertices, custom: true })
+  const onOpen = (n: number, d: number, vertices: Vertex[]) => {
+    navigate(n, d, 'explorer', vertices)
+    window.scrollTo(0, 0)
+  }
+
+  // Changing graphs remounts the explorer. Restore the stepper once it is ready.
+  useLayoutEffect(() => {
+    const label = restoreFocus.current
+    if (!label || !checked) return
+    restoreFocus.current = null
+    if (document.activeElement !== document.body) return
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.params button'))
+    const target = buttons.find((button) => button.getAttribute('aria-label') === label)
+    const next = target?.disabled
+      ? target.closest('.stepper')?.querySelector<HTMLButtonElement>('button:enabled')
+      : target
+    next?.focus({ preventScroll: true })
+  }, [revision, checked])
 
   return (
     <>
       <header className="topbar">
+        <a className="brand" href="./">
+          <img src={import.meta.env.BASE_URL + 'cycle.svg'} alt="" width="32" height="32" />
+          Odd Cycles
+        </a>
         <nav aria-label="Main">
-          {(Object.keys(tabs) as Tab[]).map((t) => {
-            const name = tabs[t]
-            return (
-              <a key={t} href={'#' + t} aria-current={tab === t ? 'page' : undefined}>
-                {name}
-              </a>
-            )
-          })}
+          {(['sets', 'bounds', 'explorer'] as const).map((t) => (
+            <a
+              key={t}
+              href={t === 'explorer' && tab === 'sets' ? `?graph=${n}-${d}#explorer` : '#' + t}
+              aria-current={tab === t ? 'page' : undefined}
+            >
+              {tabs[t]}
+            </a>
+          ))}
         </nav>
         <div className="top-tools">
-          <a
-            href={references.itty.url}
-            title="Improved lower bounds for the Shannon capacity of odd cycles"
-            aria-label="Paper by Itty et al. on arXiv"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Paper <ArrowUpRight />
-          </a>
+          <button className="update-btn" onClick={() => setDialog('update')}>
+            <MessageSquarePlus /> Suggest an update
+          </button>
           <ThemeToggle />
         </div>
       </header>
-      {graph && visitedExplorer && (
+      {tab === 'sets' && (
+        <Lookup
+          bound={bound}
+          words={words}
+          showWords={showWords}
+          failed={checked && !words}
+          check={() => setDialog('check')}
+          choose={(n, d) => navigate(n, d, 'sets')}
+          retry={() => setLoaded(undefined)}
+        />
+      )}
+      {tab === 'bounds' && <Capacity />}
+      {(checked || own) && visited && (
         <Activity mode={tab === 'explorer' ? 'visible' : 'hidden'}>
           <Explorer
-            key={revision}
+            key={n + '-' + d + '-' + revision}
             active={tab === 'explorer'}
             {...graph}
             load={load}
-            onImport={onImport}
-            onBounds={() => (location.hash = 'bounds')}
-            onEdit={edit}
+            onImport={() => setDialog('import')}
+            onEdit={(vertices) => setCustom({ n, d, vertices, custom: true })}
           />
         </Activity>
       )}
-      {graph && tab === 'constructions' && <Constructions load={load} onImport={onImport} />}
-      {graph && tab === 'bounds' && <Bounds graph={graph} load={load} />}
-      {graph && tab === 'sat' && <Verify {...graph} onOpen={onOpen} />}
-      {graph && importing && (
-        <Modal title="Import a construction" close={() => setImporting(false)}>
-          <ImportSet n={graph.n} d={graph.d} onOpen={onOpen} />
+      {tab === 'sat' && (checked || own) && <Verify {...graph} onOpen={onOpen} />}
+      {dialog === 'import' && (
+        <Modal title="Import a construction" close={() => setDialog(undefined)}>
+          <ImportSet n={n} d={d} onOpen={onOpen} />
         </Modal>
       )}
-      {(!graph || loading) && (
-        <div className="loading" role="status">
-          Loading construction…
-        </div>
+      {(dialog === 'update' || dialog === 'check') && (
+        <SetChecker
+          n={n}
+          d={d}
+          update={dialog === 'update'}
+          onOpen={onOpen}
+          close={() => setDialog(undefined)}
+        />
       )}
-      {failure && (
-        <div className="loading" role="alert">
-          {failure}
-          <button className="link-btn" onClick={() => setFailure('')}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      {(tab === 'explorer' || tab === 'sat') &&
+        !own &&
+        !words &&
+        (checked ? (
+          <div className="loading" role="alert">
+            Could not verify this construction. Showing an empty set.
+            <button className="link-btn" onClick={() => setCustom(graph)}>
+              Dismiss
+            </button>
+          </div>
+        ) : (
+          <div className="loading" role="status">
+            Checking construction…
+          </div>
+        ))}
     </>
   )
 }

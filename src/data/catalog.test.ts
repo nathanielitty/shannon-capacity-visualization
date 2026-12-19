@@ -11,22 +11,6 @@ describe('construction catalog', () => {
     expect(catalog.find((c) => c.id === '7-3')?.vertices).toHaveLength(33)
   })
 
-  it('only marks proven independence numbers as exact', () => {
-    // Mathew and Östergård, Table 1, columns d=1..4 (arXiv:1504.01472).
-    const proved = new Map([
-      [5, [2, 5, 10, 25]],
-      [7, [3, 10, 33]],
-      [9, [4, 18, 81]],
-      [11, [5, 27, 148]],
-      [13, [6, 39, 247]],
-      [15, [7, 52]],
-    ])
-    for (const c of catalog) {
-      const maximum = proved.get(c.n)?.[c.d - 1]
-      expect(Boolean(c.exact)).toBe(c.size === maximum)
-    }
-  })
-
   it.each(catalog)(
     'checks all $size vertices in $id for independence',
     async (c) => {

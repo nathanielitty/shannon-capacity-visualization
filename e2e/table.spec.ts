@@ -23,14 +23,13 @@ test('matches the five-cycle figure and follows a split square back to Graph', a
 test('keeps a carried box in the same cut until Graph locates its full origin', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#explorer')
   await expect(page.locator('.view-tools button')).toHaveText([
     'Graph',
     'Table',
     'Packing',
     'Cube',
     'Pair counts',
-    'Torus',
   ])
   await button(page, 'Table').click()
   await expect(page.locator('.display-options')).toHaveCount(0)

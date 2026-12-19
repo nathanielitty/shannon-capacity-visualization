@@ -56,3 +56,22 @@ For the known independence numbers see Table 1 of Mathew and Östergård
 and the result of Bohman, Holzman and Natarajan for cubes.
 https://arxiv.org/abs/1504.01472
 https://doi.org/10.37236/2598
+
+C15, power 8
+
+Itty, Rosin, Carstensen and Reichman, version 2
+https://arxiv.org/abs/2607.21517v2
+https://github.com/nathanielitty/lower-bounds-for-shannon-capacity/blob/fe8966079013abaac21d1c08441500100f8e3b86/c15/CC_8_15_8076974.txt.gz
+
+We stored the original coordinates in two smaller files. The first
+8,054,244 rows are all ordered pairs of words from 15-8-base.txt, with
+the second word varying fastest. Append the 22,730 rows in 15-8-extra.txt
+for the complete set of 8,076,974 words in the published order.
+The 2,838-word base differs from the 2,842-word set in 15-4.txt.
+
+Other products
+
+Where products improve the available bound, we concatenate the codewords
+of the linked factors in order. Each distinct tuple of words occurs once.
+The last factor varies fastest. These calculated bounds may be surpassed
+by constructions outside this collection.

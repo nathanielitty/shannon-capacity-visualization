@@ -2,15 +2,17 @@ import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('opens the seventh power by default and returns to it on reset', async ({ page }) => {
-  await page.goto('/')
+test('opens the seventh power from the original Explorer link and returns to it on reset', async ({
+  page,
+}) => {
+  await page.goto('/#explorer')
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.identity h1')).toContainText('Product of 367 and 10')
   await expect(page.locator('.set-size strong')).toHaveText('3,670')
   await button(page, 'Decrease strong power').click()
-  await expect(page).toHaveURL(/graph=7-6$/)
+  await expect(page).toHaveURL(/graph=7-6#explorer$/)
   await button(page, 'Reset graph').click()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL(/graph=7-7#explorer$/)
   await expect(page.locator('.set-size strong')).toHaveText('3,670')
   await page.reload()
   await expect(page.locator('.set-size strong')).toHaveText('3,670')
@@ -75,8 +77,8 @@ test('validates imported coordinates and preserves a custom set across tabs', as
   await text.fill('0 0 0\n6 4 0')
   await button(page, 'Verify and open').click()
   await expect(page.locator('.set-size strong')).toHaveText('2')
-  await page.getByRole('link', { name: 'Bounds' }).click()
-  await button(page, 'Open your set').click()
+  await page.getByRole('link', { name: 'Shannon capacity' }).click()
+  await page.getByRole('link', { name: 'Explorer' }).click()
   await expect(page.locator('.set-size strong')).toHaveText('2')
 })
 
@@ -84,8 +86,9 @@ test('follows a catalog link and drills into a pair in the entire tenth power', 
   page,
 }) => {
   await page.goto('/#constructions')
-  await button(page, 'Cycle 7').click()
-  await page.getByRole('button', { name: /Open C7 power 10/ }).click()
+  await button(page, 'All lower bounds').click()
+  await page.getByRole('button', { name: /C7 power 10/ }).click()
+  await page.getByRole('link', { name: 'Open in Explorer' }).click()
   await expect(page.locator('.set-size strong')).toHaveText('134,753', { timeout: 20000 })
   await expect(page).toHaveURL(/graph=7-10/)
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
@@ -107,12 +110,12 @@ test('follows a catalog link and drills into a pair in the entire tenth power', 
 
 test('fits mobile views and scrolls the selected point into view', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
-  await page.goto('/')
+  await page.goto('/#explorer')
   await button(page, 'Graph').click()
   await button(page, 'View vertices').click()
   await page.getByRole('dialog').locator('.vertex-list button').first().click()
   await expect(page.locator('.inspector')).toBeInViewport()
-  for (const tab of ['Constructions', 'Bounds', 'Verify', 'Explorer']) {
+  for (const tab of ['Independent sets', 'Shannon capacity', 'Explorer']) {
     await page.getByRole('link', { name: tab, exact: true }).click()
     await expect(page.locator('nav a[aria-current]')).toHaveText(tab)
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
@@ -121,8 +124,8 @@ test('fits mobile views and scrolls the selected point into view', async ({ page
 
 test('lets a visitor pause, drag, zoom, and resume rotation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.goto('/')
-  await button(page, 'Torus').click()
+  await page.goto('/#explorer')
+  await button(page, 'Cube').click()
   await expect(button(page, 'Start rotation')).toHaveAttribute('aria-pressed', 'false')
   await button(page, 'Start rotation').click()
   await button(page, 'Pause rotation').click()
@@ -252,12 +255,17 @@ test('shows each word in its own layer preview and retains keyboard focus when s
   await expect(page.locator('.paper-table')).toHaveCount(0)
 })
 
-test('reports the same lower bound in Explorer and Bounds', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('.interval span')).toHaveText(['3', '3.1', '3.2', '3.3', '3.4'])
-  const bound = await page.locator('.comparison strong').first().innerText()
-  await button(page, 'How bounds work').click()
-  await expect(button(page, 'Open power 7').locator('.bound-value')).toHaveText(bound)
+test('links the Polak and Schrijver construction and its product in Explorer', async ({ page }) => {
+  await page.goto('/?graph=7-3')
+  await button(page, '367 words · Power 5').click()
+  await expect(page.locator('.set-size strong')).toHaveText('367')
+  await expect(page.locator('.attribution a')).toHaveAttribute(
+    'href',
+    'https://arxiv.org/abs/1808.07438',
+  )
+  await button(page, '3,670 words · Power 7 product').click()
+  await expect(page.locator('.set-size strong')).toHaveText('3,670')
+  await expect(button(page, 'Torus')).toHaveCount(0)
 })
 
 test('opens the 367-word example on a most populated layer and keeps its coordinates across views', async ({
@@ -299,13 +307,9 @@ test('applies the system theme and keeps a manual choice across routes and reloa
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.goto('/')
+  await page.goto('/#explorer')
   const header = page.locator('.topbar')
-  await expect(header.getByRole('link', { name: /Paper/ })).toHaveAttribute(
-    'href',
-    'https://arxiv.org/abs/2607.21517',
-  )
-  await expect(header.locator('[href*="github.com"],[aria-label="Guide"]')).toHaveCount(0)
+  await expect(header.getByRole('button', { name: 'Suggest an update' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await button(page, 'Cube').click()
   await button(page, 'Zoom in').click()

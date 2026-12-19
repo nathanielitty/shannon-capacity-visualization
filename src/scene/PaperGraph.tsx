@@ -193,7 +193,7 @@ export default function PaperGraph({
                     (chosen ? 'member ' : '') +
                     (active === id ? 'tracked' : neighbors.has(id) ? 'neighbor' : '')
                   }
-                  onPointerEnter={(e) => {
+                  onPointerMove={(e) => {
                     if (e.pointerType !== 'touch') setPointer(id)
                   }}
                   onPointerLeave={() => setPointer(undefined)}
@@ -245,7 +245,7 @@ export default function PaperGraph({
                       data-join-below={Math.floor(cell / n) !== word[1] || undefined}
                       tabIndex={cell === owner ? 0 : -1}
                       aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
-                      onPointerEnter={(e) => {
+                      onPointerMove={(e) => {
                         if (e.pointerType !== 'touch') setPointer(owner)
                       }}
                       onPointerLeave={() => setPointer(undefined)}

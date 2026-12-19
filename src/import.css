@@ -123,3 +123,26 @@
     font-size: 16px;
   }
 }
+.check-result {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 16px;
+}
+.check-result svg {
+  color: var(--accent);
+  margin-top: 3px;
+}
+.check-result p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.check-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}

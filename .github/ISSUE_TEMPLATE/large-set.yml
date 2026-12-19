@@ -1,0 +1,31 @@
+name: Large independent set
+description: Submit a complete coordinate file that exceeds the browser checker's limits.
+title: "[Independent set] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A submission is a request for review. We accept a lower bound only after verifying the full set and its size.
+  - type: input
+    id: graph
+    attributes:
+      label: Odd cycle length and strong power
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Number of distinct codewords
+    validations:
+      required: true
+  - type: input
+    id: coordinates
+    attributes:
+      label: Public download link for all codewords
+      description: Use one word per line and zero-based coordinates. A compressed text file is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: citation
+    attributes:
+      label: Source, attribution and reuse terms

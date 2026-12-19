@@ -9,8 +9,6 @@ export interface Construction {
   name: string
   source: string
   url: string
-  /** The independence number of this power is known to equal size. */
-  exact?: boolean
   /** Small examples are available at first paint. */
   vertices?: Vertex[]
 }
@@ -32,9 +30,8 @@ function construction(
   name: string,
   reference: keyof typeof references,
   vertices?: Vertex[],
-  exact = false,
 ): Construction {
-  return { id: `${n}-${d}`, n, d, size, name, ...references[reference], vertices, exact }
+  return { id: `${n}-${d}`, n, d, size, name, ...references[reference], vertices }
 }
 
 function cycle(n: number): Vertex[] {
@@ -56,16 +53,8 @@ function square(n: number): Vertex[] {
 
 function firstPowers(n: number): Construction[] {
   return [
-    construction(n, 1, Math.floor(n / 2), 'Alternating vertices', 'survey', cycle(n), true),
-    construction(
-      n,
-      2,
-      Math.floor((n * (n - 1)) / 4),
-      'Toroidal packing',
-      'survey',
-      square(n),
-      true,
-    ),
+    construction(n, 1, Math.floor(n / 2), 'Alternating vertices', 'survey', cycle(n)),
+    construction(n, 2, Math.floor((n * (n - 1)) / 4), 'Toroidal packing', 'survey', square(n)),
   ]
 }
 
@@ -114,23 +103,23 @@ export const defaultConstruction = sevenSeventh
 
 export const catalog: Construction[] = [
   ...firstPowers(5),
-  construction(5, 3, 10, 'Product of 5 and 2', 'survey', product(square(5), cycle(5)), true),
-  construction(5, 4, 25, 'Product of two squares', 'survey', product(square(5), square(5)), true),
+  construction(5, 3, 10, 'Product of 5 and 2', 'survey', product(square(5), cycle(5))),
+  construction(5, 4, 25, 'Product of two squares', 'survey', product(square(5), square(5))),
   ...firstPowers(7),
-  construction(7, 3, 33, 'Cyclic layers', 'oktiabrev', cube, true),
+  construction(7, 3, 33, 'Cyclic layers', 'oktiabrev', cube),
   construction(7, 4, 108, 'Fixed-cardinality annealing', 'oktiabrev'),
   sevenFifth,
   construction(7, 6, 1120, 'Sixth power', 'itty'),
   sevenSeventh,
   construction(7, 10, 134753, 'Augmented product', 'itty'),
   ...firstPowers(9),
-  construction(9, 3, 81, 'Linear code', 'survey', nineCube(), true),
+  construction(9, 3, 81, 'Linear code', 'survey', nineCube()),
   ...firstPowers(11),
-  construction(11, 3, 148, 'Cubic packing', 'baumert', undefined, true),
+  construction(11, 3, 148, 'Cubic packing', 'baumert'),
   construction(11, 4, 766, 'Fourth power', 'itty'),
   construction(11, 6, 21909, 'Augmented product', 'itty'),
   ...firstPowers(13),
-  construction(13, 3, 247, 'Nineteen lines', 'bohman', thirteenCube(), true),
+  construction(13, 3, 247, 'Nineteen lines', 'bohman', thirteenCube()),
   construction(13, 4, 1535, 'Fourth power', 'itty'),
   construction(13, 6, 62530, 'Matrix construction', 'itty'),
   ...firstPowers(15),
@@ -158,3 +147,13 @@ export async function loadVertices(
     return tokens.map(Number)
   })
 }
+
+// The eighth power is stored as B × B followed by extra individual words.
+// Only these two small inputs should ever be fetched or materialized.
+export const fifteenEighth = construction(15, 8, 8_076_974, 'Augmented product', 'itty')
+export const fifteenBase = { ...construction(15, 4, 2838, 'Product base', 'itty'), id: '15-8-base' }
+export const fifteenExtra = {
+  ...construction(15, 8, 22730, 'Additional words', 'itty'),
+  id: '15-8-extra',
+}
+export const witnessFiles = [...catalog, fifteenBase, fifteenExtra]
