@@ -7,7 +7,7 @@
   grid-template-rows: auto 1fr;
   min-height: calc(100dvh - var(--header));
   --space: clamp(24px, 2.4vw, 36px);
-  --board: clamp(400px, 100dvh - 320px, 640px);
+  --board: clamp(380px, 100dvh - 350px, 640px);
 }
 .stage {
   min-width: 0;
@@ -139,6 +139,12 @@
   --unit: clamp(23px, 2.2vw, 36px);
   --gap: clamp(38px, 5.5vw, 94px);
 }
+/* Higher powers also need space for the fixed-coordinate row. */
+@media (min-width: 901px) {
+  .explorer:not(.expanded) .coordinates ~ .packing {
+    --board: clamp(350px, 100dvh - 400px, 640px);
+  }
+}
 .packing-figure {
   display: flex;
   align-items: center;
@@ -251,7 +257,6 @@
   min-height: 0;
   text-align: left;
   color: var(--muted);
-  border-left: 3px solid transparent;
   padding: 4px 8px;
 }
 .plane-index button:focus-visible {
@@ -259,8 +264,11 @@
 }
 .plane-index button[aria-pressed='true'] {
   color: var(--accent);
-  border-left-color: currentColor;
   background: var(--tint);
+}
+.plane-index button[aria-pressed='true'] .plane-name {
+  color: inherit;
+  font-weight: 600;
 }
 .plane-index .tiles {
   width: clamp(40px, var(--board) / 9.8, 59px);
@@ -723,7 +731,8 @@ body:has(.explorer.expanded) {
     background: var(--tint);
     color: var(--text);
   }
-  .cell-targets button:hover {
+  .cell-targets:not(.square-grid) button:hover,
+  .cell-targets.square-grid button:not([data-kind]):hover {
     outline: 1px solid var(--text);
     outline-offset: -1px;
   }

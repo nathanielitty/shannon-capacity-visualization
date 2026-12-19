@@ -12,8 +12,12 @@ import VertexList, { PairCounts, type Pair } from './VertexList'
 import Controls, { Parameters, vertexLabel, type ExplorerProps } from './Controls'
 import { count, Power } from './common'
 
-export type Layout = View | 'Graph' | 'Packing' | 'Pair counts'
+type Layout = View | 'Graph' | 'Table' | 'Packing' | 'Pair counts'
 type Filter = { axes: Pair; cell: Pair }
+
+function isSection(view: Layout) {
+  return view === 'Table' || view === 'Packing'
+}
 
 function dimensions(view: Layout, d: number) {
   return Math.min(view === 'Lattice' || view === 'Torus' ? 3 : 2, d)
@@ -40,8 +44,8 @@ export default function Explorer(props: ExplorerProps) {
   const entry = catalog.find((c) => c.n === n && c.d === d)
   const layouts: Layout[] =
     d >= 3
-      ? ['Graph', 'Packing', 'Lattice', 'Pair counts', 'Torus']
-      : ['Graph', 'Packing', 'Lattice', 'Torus']
+      ? ['Graph', 'Table', 'Packing', 'Lattice', 'Pair counts', 'Torus']
+      : ['Graph', 'Table', 'Packing', 'Lattice', 'Torus']
   const layers = useMemo(() => indexLayers(vertices, n, d), [vertices, n, d])
   const index = sliceIndex ?? layers.first
   const cube = index % layers.stride
@@ -74,8 +78,10 @@ export default function Explorer(props: ExplorerProps) {
     setSpin(false)
     setZoom(1)
     if (v === 'Pair counts') inspect(undefined)
-    // Follow the actual origin of a carried tile across views.
-    if (current) setSliceIndex(indexOf(current.slice(2), n))
+    // Table and Packing share the same cut. Other views locate a box by its origin.
+    if (current && !(isSection(view) && isSection(v))) {
+      setSliceIndex(indexOf(current.slice(2), n))
+    }
   }
   const select = (word: Vertex | undefined) => {
     inspect(word)
@@ -183,8 +189,9 @@ export default function Explorer(props: ExplorerProps) {
             toggleEdges={() => toggle('edges')}
           />
         )}
-        {view === 'Packing' && (
+        {isSection(view) && (
           <Packing
+            numbered={view === 'Table'}
             n={n}
             groups={layers.groups}
             fixed={slice}
@@ -323,7 +330,7 @@ export default function Explorer(props: ExplorerProps) {
       </section>
       <Controls
         {...props}
-        view={view}
+        canvasView={canvasView}
         openList={() => setList(true)}
         appearance={appearance}
         toggle={toggle}

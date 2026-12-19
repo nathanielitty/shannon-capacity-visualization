@@ -41,6 +41,8 @@ Place a box $B(x)=\prod_i \{x_i,(x_i+1)\bmod n\}$ at each word $x$. Two boxes sh
 - **Power 3.** A box starting in layer $z$ covers planes $z$ and $z+1$ modulo $n$. In the 33-word example, plane 0 shows three squares starting there and seven wrapping from layer 6. Together they occupy 40 of 49 cells. Across all seven planes, each word appears twice.
 - **Higher powers.** Fixing cell coordinates $t_3,\dots,t_d$ shows one cross section. A box appears if $x_i$ equals $t_i$ or $t_i-1$ modulo $n$ for every $i\geq3$. A single cross section can reveal a collision but cannot rule out collisions elsewhere.
 
+In Table, each box that meets the section contributes four cells with the same number. The numbering starts at 1 in each section, with local origins first. For instance, in plane 0 of the 33-word example, box 9 is the word $(5,6,6)$. Its four cells lie in rows 6 and 0, in columns 5 and 6. Select it and switch to Graph to see its origin in layer 6.
+
 ## What other views leave out
 
 Pair counts group the full set of words by the values in two positions. For example, the sets $\{000,002\}$ and $\{000,001\}$ give identical counts for their first two positions. Only the first set is independent.

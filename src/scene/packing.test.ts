@@ -19,6 +19,17 @@ describe('discrete torus sections', () => {
       ).toHaveLength(4)
     }
   })
+  it('numbers each visible box once per section, with local origins first', () => {
+    const groups = groupOrigins(cube, 7)
+    for (let z = 0; z < 7; z++) {
+      const { tiles, starts, cells } = sectionAt(groups, 7, [z])
+      tiles.forEach((tile, i) => {
+        expect(tile.rank).toBe(i + 1)
+        expect(tile.startsHere).toBe(i < starts)
+        expect(cells.filter((cell) => cell?.rank === tile.rank)).toEqual(Array(4).fill(tile))
+      })
+    }
+  })
   it('wraps one square around both sides of the board', () => {
     const section = sectionAt(groupOrigins([[6, 6]], 7), 7, [])
     expect(section.cells.flatMap((c, i) => (c ? [i] : []))).toEqual([0, 6, 42, 48])

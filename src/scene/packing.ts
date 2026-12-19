@@ -3,7 +3,7 @@ import { indexOf } from './geometry'
 
 // A word starts at one cell. The anchored box also occupies its successor
 // in each coordinate. The first two coordinates vary along the chart axes.
-export type Footprint = { word: Vertex; startsHere: boolean }
+export type Footprint = { word: Vertex; startsHere: boolean; rank: number }
 export type Section = {
   tiles: Footprint[]
   cells: (Footprint | undefined)[]
@@ -33,7 +33,9 @@ export function sectionAt(groups: Map<number, Vertex[]>, n: number, fixed: Verte
   const starts = groups.get(origins[0])?.length ?? 0
   for (const key of origins) {
     for (const word of groups.get(key) ?? []) {
-      const tile = { word, startsHere: key === origins[0] }
+      // Ranks are local to this section. List its own origins first, then the
+      // other origins. All four cells point to the same numbered box.
+      const tile = { word, startsHere: key === origins[0], rank: tiles.length + 1 }
       tiles.push(tile)
       for (let dy = 0; dy < 2; dy++)
         for (let dx = 0; dx < 2; dx++) {

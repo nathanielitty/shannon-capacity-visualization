@@ -195,8 +195,8 @@
   container-type: inline-size;
   overflow: hidden;
 }
-.paper-table button,
-.paper-table span {
+.square-grid button,
+.square-grid span {
   position: relative;
   background: var(--bg);
   font: 480 clamp(11px, calc(50cqi / var(--n)), 22px)/1 var(--display);
@@ -208,11 +208,11 @@
 .paper-table.dense button {
   font: clamp(11px, calc(68cqi / var(--n)), 15px)/1 var(--mono);
 }
-.paper-table button {
+.square-grid button {
   background: var(--tile);
 }
-.paper-table button::after,
-.paper-table span::after {
+.square-grid button::after,
+.square-grid span::after {
   content: '';
   pointer-events: none;
   position: absolute;
@@ -220,20 +220,56 @@
   border: solid var(--rule);
   border-width: 0 1px 1px 0;
 }
-.paper-table button[data-join-right]::after {
+.square-grid button[data-join-right]::after {
   border-right-color: var(--join);
 }
-.paper-table button[data-join-below]::after {
+.square-grid button[data-join-below]::after {
   border-bottom-color: var(--join);
 }
-.paper-table button.tracked {
+/* The full table shares the paper figure's cell borders and wraparound seams. */
+.numbered-packing .board {
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+}
+.cell-targets.square-grid {
+  container-type: inline-size;
+}
+.cell-targets.square-grid button {
+  font-size: clamp(11px, calc(50cqi / var(--n)), 38px);
+}
+.cell-targets.square-grid button:not([data-kind]) {
+  background: var(--bg);
+}
+.numbered-packing .symbol.start,
+.numbered-packing .symbol.carry {
+  background: var(--tile);
+  border: 1px solid var(--rule);
+}
+.numbered-packing .symbol.start::before {
+  content: none;
+}
+.numbered-packing:has(.planes) .symbol.start,
+.numbered-packing:has(.planes) button[data-kind='start'] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: color-mix(in srgb, var(--accent) 78%, var(--text));
+  font-weight: 650;
+  --join: color-mix(in srgb, var(--accent) 22%, var(--bg));
+}
+.numbered-packing:has(.planes) .symbol.start {
+  border-color: var(--accent);
+}
+.numbered-packing button[data-kind='carry'] {
+  font-style: italic;
+}
+.square-grid button.tracked,
+.numbered-packing .square-grid button.tracked {
   background: var(--accent);
   color: var(--paper);
 }
-.paper-table button.tracked::after {
+.square-grid button.tracked::after {
   border-color: var(--veil);
 }
-.paper-table button:focus-visible {
+.square-grid button:focus-visible {
   outline-color: var(--text);
   outline-offset: -3px;
   z-index: 1;

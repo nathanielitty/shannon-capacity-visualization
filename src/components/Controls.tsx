@@ -2,7 +2,6 @@ import { Check, RotateCcw, Download, ExternalLink, Info, List, Upload } from 'lu
 import { catalog, defaultConstruction } from '../data/catalog'
 import { attainsPentagonBound, theta, type Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
-import type { Layout } from './Explorer'
 import type { Appearance } from '../scene/render'
 import { count, decimal, Stepper, cycles, powers } from './common'
 
@@ -22,7 +21,7 @@ export interface ExplorerProps extends Graph {
 export const vertexLabel = (vertex: Vertex) => '(' + vertex.join(', ') + ')'
 
 interface Props extends ExplorerProps {
-  view: Layout
+  canvasView: boolean
   openList: () => void
   appearance: Appearance
   toggle: (field: keyof Appearance) => void
@@ -98,7 +97,7 @@ export default function Controls({
   onImport,
   onBounds,
   openList,
-  view,
+  canvasView,
   appearance,
   toggle,
 }: Props) {
@@ -203,7 +202,7 @@ export default function Controls({
           </>
         )}
       </section>
-      {view !== 'Graph' && view !== 'Packing' && view !== 'Pair counts' && (
+      {canvasView && (
         <section className="display-options">
           {(
             [

@@ -80,6 +80,7 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
 }
 
 interface Props {
+  numbered: boolean
   groups: Map<number, Vertex[]>
   n: number
   fixed: Vertex
@@ -88,7 +89,15 @@ interface Props {
   selected?: Vertex
 }
 
-export default function Packing({ groups, n, fixed, changeSlice, select, selected }: Props) {
+export default function Packing({
+  numbered,
+  groups,
+  n,
+  fixed,
+  changeSlice,
+  select,
+  selected,
+}: Props) {
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(0)
   const layers = useMemo(
@@ -100,18 +109,18 @@ export default function Packing({ groups, n, fixed, changeSlice, select, selecte
     [fixed, groups, layers, n],
   )
   const labels = range(n)
-  const hovered =
-    hover === null
-      ? undefined
-      : section.cells[(n - 1 - Math.floor(hover / n)) * n + (hover % n)]?.word
-  const emphasis = hovered ?? selected
+  const hovered = hover === null ? undefined : section.cells[hover]
+  const active =
+    hovered ??
+    (selected && section.tiles.find(({ word }) => word.every((v, i) => v === selected[i])))
+  const emphasis = active?.word
   const carry = section.tiles.length - section.starts
   const columns = 'repeat(' + n + ',1fr)'
   return (
-    <div className="packing">
+    <div className={numbered ? 'packing numbered-packing' : 'packing'}>
       <div className="packing-figure">
         <div className="plot-body">
-          <div className="board" style={{ '--tracks': columns } as React.CSSProperties}>
+          <div className="board" style={{ '--tracks': columns, '--n': n } as React.CSSProperties}>
             <div className="axis-x" aria-label="Position 1">
               <i>
                 x<sub>1</sub>
@@ -131,29 +140,49 @@ export default function Packing({ groups, n, fixed, changeSlice, select, selecte
                   <span key={i}>{i}</span>
                 ))}
             </div>
-            <Diagram n={n} section={section} emphasis={emphasis} />
+            {!numbered && <Diagram n={n} section={section} emphasis={emphasis} />}
             <div
-              className="cell-targets"
+              className={numbered ? 'cell-targets square-grid' : 'cell-targets'}
               role="group"
-              aria-label="Packing cells"
+              aria-label={numbered ? 'Numbered boxes in this section' : 'Packing cells'}
+              onBlur={() => setHover(null)}
               onPointerLeave={() => setHover(null)}
             >
               {section.cells.map((_, i) => {
                 const y = n - 1 - Math.floor(i / n)
-                const tile = section.cells[y * n + (i % n)]
-                const word = tile?.word ?? [i % n, y, ...fixed]
+                const x = i % n
+                const cell = y * n + x
+                const tile = section.cells[cell]
+                const word = tile?.word ?? [x, y, ...fixed]
+                const square = numbered ? tile : undefined
+                const label = square
+                  ? 'Box ' +
+                    square.rank +
+                    ', ' +
+                    vertexLabel(word) +
+                    (square.startsHere ? ', starts here' : ', from another plane')
+                  : (tile ? 'Inspect box ' : 'Test origin ') + vertexLabel(word)
                 return (
                   <button
                     key={i}
                     tabIndex={cursor === i ? 0 : -1}
-                    aria-label={(tile ? 'Inspect box ' : 'Test origin ') + vertexLabel(word)}
+                    aria-label={label}
+                    className={square && square === active ? 'tracked' : undefined}
+                    data-kind={square ? (square.startsHere ? 'start' : 'carry') : undefined}
+                    data-join-right={(square && x === word[0]) || undefined}
+                    data-join-below={(square && y !== word[1]) || undefined}
                     onPointerEnter={(e) => {
-                      if (e.pointerType !== 'touch') setHover(i)
+                      if (e.pointerType !== 'touch') setHover(cell)
                     }}
-                    onFocus={() => setCursor(i)}
+                    onFocus={(e) => {
+                      setCursor(i)
+                      if (e.target.matches(':focus-visible')) setHover(cell)
+                    }}
                     onClick={() => select(word)}
                     onKeyDown={(e) => moveOnGrid(e, i, n, 'top-down')}
-                  />
+                  >
+                    {square?.rank}
+                  </button>
                 )
               })}
             </div>
@@ -219,7 +248,14 @@ export default function Packing({ groups, n, fixed, changeSlice, select, selecte
           {n * n - section.tiles.length * 4} empty cells
         </span>
         <output>
-          {hovered ? vertexLabel(hovered) : section.tiles.length * 4 + ' / ' + n * n + ' covered'}
+          {active ? (
+            <>
+              {numbered && 'Box ' + active.rank + ' · '}
+              {vertexLabel(active.word)}
+            </>
+          ) : (
+            section.tiles.length * 4 + ' / ' + n * n + ' covered'
+          )}
         </output>
       </div>
     </div>

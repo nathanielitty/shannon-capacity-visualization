@@ -2,7 +2,7 @@ import type { Vertex } from '../math/cycles'
 import { groupOrigins } from './packing'
 
 // Encode (x₃, x₄, …) in base n. The remainder after dropping x₃ identifies
-// the cube shared by Graph, Packing and the three-dimensional views.
+// the cube shared by Graph, Table, Packing and the three-dimensional views.
 export function indexLayers(vertices: Vertex[], n: number, d: number) {
   const groups = groupOrigins(vertices, n)
   const stride = n ** Math.max(0, d - 3)

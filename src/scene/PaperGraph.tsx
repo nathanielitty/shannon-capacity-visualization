@@ -226,17 +226,17 @@ export default function PaperGraph({
             <div className="numbered">
               <h3>Square packing</h3>
               <div
-                className={'paper-table' + (n >= 11 ? ' dense' : '')}
+                className={'paper-table square-grid' + (n >= 11 ? ' dense' : '')}
                 role="group"
                 aria-label="Numbered squares"
                 onBlur={() => setPointer(undefined)}
               >
                 {ids.map((id) => {
                   const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
-                  const word = packing.cells[cell]?.word
-                  if (!word) return <span key={id} />
+                  const tile = packing.cells[cell]
+                  if (!tile) return <span key={id} />
+                  const { word, rank } = tile
                   const owner = cellId(word, n)
-                  const rank = ranks.get(owner)
                   return (
                     <button
                       key={id}

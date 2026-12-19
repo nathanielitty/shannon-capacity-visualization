@@ -25,9 +25,9 @@ Open the local URL printed by Vite. The app runs in the browser. It needs no ser
 
 Graph opens first for every power from two onward. At power two, each numbered square corresponds to a highlighted vertex. At higher powers the graph shows one layer at a time, starting with a layer that contains the most words. The layer table groups the pairs $(x_1,x_2)$ by $x_3$. Above power three, choose the remaining coordinates directly or step through occupied cubes with the arrows.
 
-Packing shows a cross section of the actual boxes, including those that start elsewhere. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
+Table and Packing show the same cross section. Table gives each box a number that repeats in four cells, even across opposite edges. Above power two, bold red numbers mark boxes that start in this section. Italic numbers mark boxes that extend into it. Numbers restart in each section. Select a number and switch to Graph to find the word at its origin. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
 
-The inspector checks a word against the entire set. Within the visible cube, an underline in the layer table marks a conflicting pair. Use the arrow keys to move across Graph, Packing and Pair counts. Each wraps at the edges.
+The inspector checks a word against the entire set. Within the visible cube, an underline in the layer table marks a conflicting pair. Use the arrow keys to move across Graph, Table, Packing and Pair counts. Each wraps at the edges.
 
 In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. Counts cover the whole set and omit the other coordinates. The bottom-left cell has both coordinates equal to zero.
 
