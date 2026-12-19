@@ -268,11 +268,10 @@
   color: var(--text);
 }
 .bound-row[aria-current] {
-  box-shadow: inset 2px 0 var(--accent);
   background: var(--tint);
 }
 .bound-row[aria-current] > span:first-child {
-  padding-left: 8px;
+  font-weight: 600;
   color: var(--accent);
 }
 .bound-row > span:first-child {
