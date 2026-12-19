@@ -52,6 +52,14 @@ export default function Viewport({
   useEffect(() => {
     const el = canvas.current!
     const context = el.getContext('2d')!
+    const style = getComputedStyle(el)
+    const readPalette = () => ({
+      paper: style.getPropertyValue('--bg').trim(),
+      ink: style.getPropertyValue('--text').trim(),
+      accent: style.getPropertyValue('--accent').trim(),
+      muted: style.getPropertyValue('--muted').trim(),
+    })
+    let palette = readPalette()
     let frame = 0,
       last = 0,
       width = 0,
@@ -73,6 +81,7 @@ export default function Viewport({
         appearance,
         focus,
         hover.current,
+        palette,
       )
       if (turn) schedule()
     }
@@ -93,6 +102,11 @@ export default function Viewport({
     redraw.current = schedule
     const observer = new ResizeObserver(measure)
     observer.observe(el)
+    const theme = new MutationObserver(() => {
+      palette = readPalette()
+      schedule()
+    })
+    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     measure()
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) return
@@ -103,6 +117,7 @@ export default function Viewport({
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      theme.disconnect()
       el.removeEventListener('wheel', wheel)
     }
   }, [scene, zoom, spin, focus, appearance, flat, onZoom, reset, clearHint])

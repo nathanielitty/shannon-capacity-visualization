@@ -54,37 +54,6 @@ export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load
   )
 }
 
-function reading(view: Layout, d: number, n: number) {
-  if (d === 1) return 'The last symbol and 0 share an edge. Select a vertex to check its neighbors.'
-  switch (view) {
-    case 'Graph':
-      return (
-        <>
-          {n < 10 ? 'Read 21 as (2, 1). ' : 'The origin is at the lower left. '}
-          Curved edges wrap around. Select a filled vertex to find its four cells.{' '}
-          {d > 2 && 'Edits check every layer.'}
-        </>
-      )
-    case 'Packing':
-      return (
-        <>
-          A dot marks the start of a {d === 2 ? 'square' : 'box'} spanning two cells along each
-          axis. {d > 2 && 'Hatching marks boxes from other planes. '}Select an empty cell to test a
-          word.
-        </>
-      )
-    case 'Pair counts':
-      return 'Different sets can have the same counts. Choose a cell to inspect its words.'
-    case 'Torus':
-      return (
-        (d === 2 ? 'Two coordinates set the angles.' : 'The third coordinate shifts both angles.') +
-        ' Screen distance does not measure adjacency.'
-      )
-    default:
-      return 'Drag to rotate. Select a vertex to see its neighbors. Dashed edges wrap across opposite faces.'
-  }
-}
-
 function CapacityInterval({ lower, upper }: { lower: number; upper: number }) {
   // Round the scale outward. The markers use the full precision of the bounds.
   const start = Math.floor(Math.min(lower, upper))
@@ -216,33 +185,30 @@ export default function Controls({
           )}
         </div>
       </section>
-      <section>
-        <p className="read-view">{reading(view, d, n)}</p>
-        {view !== 'Packing' && view !== 'Pair counts' && (
-          <div className="display-options">
-            {(
-              [
-                ['edges', 'Show edges'],
-                ['others', 'Show other vertices'],
-                ['highlight', 'Highlight independent set'],
-              ] as const
-            )
-              .filter(([k]) => view !== 'Graph' || k === 'edges')
-              .map(([k, label]) => (
-                <button
-                  role="switch"
-                  key={k}
-                  aria-checked={appearance[k]}
-                  className="toggle"
-                  onClick={() => toggle(k)}
-                >
-                  {label}
-                  <i />
-                </button>
-              ))}
-          </div>
-        )}
-      </section>
+      {view !== 'Packing' && view !== 'Pair counts' && (
+        <section className="display-options">
+          {(
+            [
+              ['edges', 'Show edges'],
+              ['others', 'Show other vertices'],
+              ['highlight', 'Highlight independent set'],
+            ] as const
+          )
+            .filter(([k]) => view !== 'Graph' || k === 'edges')
+            .map(([k, label]) => (
+              <button
+                role="switch"
+                key={k}
+                aria-checked={appearance[k]}
+                className="toggle"
+                onClick={() => toggle(k)}
+              >
+                {label}
+                <i />
+              </button>
+            ))}
+        </section>
+      )}
     </aside>
   )
 }

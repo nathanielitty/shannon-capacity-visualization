@@ -31,7 +31,7 @@ The Graph view fixes every word coordinate after the first two. Each vertex in t
 
 In the graph of layer 0, the vertex labeled 50 represents $(5,0,0)$. None of the three selected words in that layer blocks it. Three words in other layers do, namely $(4,1,1)$, $(5,6,6)$ and $(5,1,6)$. The inspector checks the full set whenever you select a candidate.
 
-The numbered grid beside the graph shows only the squares of words that **start** in this layer. In [Figure 1](https://arxiv.org/pdf/1504.01472#page=3), $(3,4)$ belongs to square 5. Its rows are 4 and 0. The numbers identify squares in that drawing and are independent of the SAT variable numbers.
+At power two, the numbered grid pairs each selected vertex with a square. In [Figure 1](https://arxiv.org/pdf/1504.01472#page=3), $(3,4)$ belongs to square 5. Its rows are 4 and 0. The numbers identify squares in that drawing and are independent of the SAT variable numbers.
 
 ## Reading a packing
 

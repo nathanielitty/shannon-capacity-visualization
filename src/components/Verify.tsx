@@ -9,6 +9,7 @@ import {
   FileUp,
   X,
 } from 'lucide-react'
+import { Power } from './common'
 import type { Vertex } from '../math/cycles'
 import { catalog, loadVertices } from '../data/catalog'
 import { downloadText, encode, estimate, vertexFromId } from '../sat/encoding'
@@ -16,12 +17,11 @@ import { MAX_SEARCH_VERTICES, type Problem, type Result } from '../sat/proof'
 import type { CheckedResult, CheckRequest, CheckResponse } from '../sat/solver.worker'
 import '../sat.css'
 
-interface SatLabProps {
+interface VerifyProps {
   n: number
   d: number
   vertices: Vertex[]
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
-  onImport: () => void
 }
 
 const cycles = [5, 7, 9, 11, 13, 15]
@@ -98,7 +98,7 @@ function explain(problem: Problem, result: Result) {
   }
 }
 
-function Outcome({ problem, result, onOpen }: CheckedResult & Pick<SatLabProps, 'onOpen'>) {
+function Outcome({ problem, result, onOpen }: CheckedResult & Pick<VerifyProps, 'onOpen'>) {
   const { n, d, k, pinned } = problem
   const Icon =
     result.status === 'sat' ? CircleCheck : result.status === 'unsat' ? CircleX : CircleHelp
@@ -141,7 +141,7 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<SatLabProps, 
   )
 }
 
-export default function SatLab(props: SatLabProps) {
+export default function Verify(props: VerifyProps) {
   const [n, setN] = useState(props.n)
   const [d, setD] = useState(props.d)
   const [target, setTarget] = useState(String(props.vertices.length || 1))
@@ -234,7 +234,7 @@ export default function SatLab(props: SatLabProps) {
 
   return (
     <main className="page sat-page">
-      <h1>SAT Lab</h1>
+      <h1>Independent set verification</h1>
 
       <div className="sat-layout">
         <section className="sat-problem">
@@ -244,10 +244,15 @@ export default function SatLab(props: SatLabProps) {
               if (valid && !busy) void run()
             }}
           >
-            <h2>Independent set</h2>
-            <p>
-              Can you choose at least <i className="math">k</i> vertices with no edges between them?
-            </p>
+            <h2 className="sat-query">
+              {pinned.length ? (
+                <>Can a set of at least {valid ? count(k) : 'k'} include all pins?</>
+              ) : (
+                <>
+                  Is <i>α</i>(<Power n={n} d={d} />) ≥ {valid ? count(k) : 'k'}?
+                </>
+              )}
+            </h2>
             <div className="sat-controls">
               <label>
                 Cycle length
@@ -315,6 +320,7 @@ export default function SatLab(props: SatLabProps) {
                 type="button"
                 className="btn"
                 disabled={busy}
+                title="Open a JSON witness or proof, SAT model or coordinate list"
                 onClick={() => upload.current?.click()}
               >
                 <FileUp /> Load result
@@ -337,50 +343,46 @@ export default function SatLab(props: SatLabProps) {
               <p role="alert">{error}</p>
             ) : result ? (
               <Outcome problem={problem} result={result} onOpen={props.onOpen} />
-            ) : (
-              <div>
-                <h3>How it works</h3>
-                <p>
-                  The checker tries known constructions first. For graphs with up to{' '}
-                  {MAX_SEARCH_VERTICES} vertices, it can also search for a set or prove that none
-                  fits. An undecided result means the search stopped without a proof.
-                </p>
-                <p>
-                  Load a saved JSON proof to replay it, or check a SAT model or coordinate list
-                  against the current target.
-                </p>
-              </div>
-            )}
+            ) : n ** d > MAX_SEARCH_VERTICES ? (
+              <p className="sat-help">
+                Local search supports graphs of up to {MAX_SEARCH_VERTICES} vertices. You can still
+                check a witness or load a proof.
+              </p>
+            ) : null}
           </div>
         </section>
 
         <section className="sat-encoding">
           <h2>SAT encoding</h2>
-          <p>
-            Each vertex has a Boolean variable. Select either end of this edge to see when the
-            clause holds.
-          </p>
-          <EdgeClause key={`${n}-${d}`} n={n} d={d} />
           {stats ? (
             <>
-              <p>
-                {k > stats.vertices
-                  ? 'The target exceeds the number of vertices, so the formula includes an empty clause.'
-                  : `The formula includes ${count(stats.edges)} edge clauses and a counter requiring at least ${count(k)} selected ${k === 1 ? 'vertex' : 'vertices'}.`}
-                {pinned.length
-                  ? ` Unit clauses fix ${count(pinned.length)} pinned ${pinned.length === 1 ? 'vertex' : 'vertices'}.`
-                  : ''}
-              </p>
               <dl className="sat-stats">
+                <div>
+                  <dt>Edge clauses</dt>
+                  <dd>{count(stats.edges)}</dd>
+                </div>
+                <div>
+                  <dt>Cardinality clauses</dt>
+                  <dd>{count(stats.counterClauses)}</dd>
+                </div>
+                {!!pinned.length && (
+                  <div>
+                    <dt>Pinned vertices</dt>
+                    <dd>{count(pinned.length)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Total clauses</dt>
+                  <dd>{count(stats.clauses)}</dd>
+                </div>
                 <div>
                   <dt>Variables</dt>
                   <dd>{count(stats.variables)}</dd>
                 </div>
-                <div>
-                  <dt>Clauses</dt>
-                  <dd>{count(stats.clauses)}</dd>
-                </div>
               </dl>
+              {k > stats.vertices && (
+                <p>The target exceeds the graph order. The formula contains an empty clause.</p>
+              )}
               <button
                 className="btn"
                 disabled={!stats.allowed || busy}
@@ -393,6 +395,10 @@ export default function SatLab(props: SatLabProps) {
           ) : (
             <p>Enter a positive whole number for the target.</p>
           )}
+          <details>
+            <summary>Edge clause</summary>
+            <EdgeClause key={`${n}-${d}`} n={n} d={d} />
+          </details>
         </section>
       </div>
     </main>

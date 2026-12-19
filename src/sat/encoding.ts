@@ -69,7 +69,7 @@ export function estimate(n: number, d: number, k: number, pins: Vertex[] = []) {
   const reason = allowed
     ? undefined
     : 'This formula exceeds the browser limit of 1,200,000 clauses.'
-  return { vertices, edges, variables, clauses, allowed, reason }
+  return { vertices, edges, variables, clauses, counterClauses, allowed, reason }
 }
 
 /** Emit each edge once by visiting the product of the closed cycle neighborhoods. */

@@ -1,9 +1,6 @@
 import { rotation, type Scene, type Camera } from './geometry'
 
-const paper = '#faf9f5'
-const ink = '#24211d'
-const accent = '#bc3b21'
-const muted = '#77756f'
+const defaultPalette = { paper: '#faf9f5', ink: '#24211d', accent: '#bc3b21', muted: '#68635b' }
 
 export type ScreenPoint = {
   x: number
@@ -36,6 +33,7 @@ function scales(
   points: ScreenPoint[],
   width: number,
   height: number,
+  { ink, muted }: typeof defaultPalette,
 ) {
   const { n, dim } = scene
   ctx.save()
@@ -86,7 +84,7 @@ function scales(
       origin.y + mid * dy + ny * offset,
       ['x₁', 'x₂', 'x₃'][axis],
     )
-    ctx.fillStyle = '#605d56'
+    ctx.fillStyle = muted
     ctx.font = small ? '11px "IBM Plex Mono", monospace' : '12px "IBM Plex Mono", monospace'
     for (let i = 0; i < n; i++) {
       if (!ticks && i && i < n - 1) continue
@@ -104,6 +102,7 @@ function edges(
   size: number,
   options: Appearance,
   focus: number,
+  ink: string,
 ) {
   const { nodes, view, dim, n } = scene
   const cube = view === 'Lattice' && dim > 1
@@ -196,7 +195,9 @@ export function draw(
   options: Appearance,
   focus: number,
   hover = -1,
+  palette = defaultPalette,
 ): ScreenPoint[] {
+  const { paper, ink, accent, muted } = palette
   const { nodes, view, dim, n } = scene
   const flat = view === 'Grid' || dim === 1
   const torus = view === 'Torus' && !flat
@@ -227,7 +228,7 @@ export function draw(
       : (selected && options.highlight ? 8 : 3) * base * (cube ? 1 + z * 0.18 : scale)
     return { x: cx + x * size * scale, y: cy + y * size * scale, depth: z, light, r, visible: true }
   })
-  const near = edges(ctx, scene, points, size, options, focus)
+  const near = edges(ctx, scene, points, size, options, focus, ink)
   const order = points.map((_, i) => i)
   // Draw the independent set above unselected points, then the inspected vertex.
   const layer = (i: number) =>
@@ -268,7 +269,7 @@ export function draw(
     }
   }
   ctx.globalAlpha = 1
-  if (cube) scales(ctx, scene, points, width, height)
+  if (cube) scales(ctx, scene, points, width, height, palette)
   if (view === 'Grid' && dim === 2) {
     ctx.textAlign = 'center'
     ctx.fillStyle = ink

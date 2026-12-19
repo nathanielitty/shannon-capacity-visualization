@@ -1,16 +1,23 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react'
 import { ExternalLink } from 'lucide-react'
 import { vertexLabel } from '../components/Controls'
 import { Power } from '../components/common'
 import type { Vertex } from '../math/cycles'
-import { groupOrigins, sectionAt } from './packing'
+import { sectionAt } from './packing'
 import { indexOf } from './geometry'
 import { paperEdges } from './paperEdges'
 import './paperGraph.css'
 
 interface Props {
   n: number
-  vertices: Vertex[]
+  groups: Map<number, Vertex[]>
   fixed: Vertex
   selected?: Vertex
   select: (word: Vertex) => void
@@ -39,9 +46,82 @@ function move(e: KeyboardEvent<HTMLButtonElement>, id: number, n: number) {
   target?.focus()
 }
 
+function WordLayers({
+  n,
+  groups,
+  fixed,
+  changeSlice,
+}: Pick<Props, 'n' | 'groups' | 'fixed' | 'changeSlice'>) {
+  const layerList = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const list = layerList.current
+    const item = list?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+    if (!list || !item) return
+    const bottom = item.offsetTop + item.offsetHeight
+    if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop
+    else if (bottom > list.scrollTop + list.clientHeight)
+      list.scrollTop = bottom - list.clientHeight
+  }, [fixed])
+  const guides = useMemo(
+    () =>
+      Array.from(
+        { length: n * n },
+        (_, i) => 'M' + ((i % n) + 0.5) + ' ' + (Math.floor(i / n) + 0.5) + 'h0',
+      ).join(''),
+    [n],
+  )
+
+  return (
+    <div className="layer-choice">
+      <div className="layer-header">
+        <i className="math">
+          x<sub>3</sub>
+        </i>
+        <span>
+          <i className="math">
+            (x<sub>1</sub>, x<sub>2</sub>)
+          </i>
+        </span>
+        <span>Words</span>
+      </div>
+      <div role="group" aria-label="Word layers" ref={layerList}>
+        {Array.from({ length: n }, (_, i) => {
+          const row = groups.get(indexOf([i, ...fixed.slice(1)], n)) ?? []
+          const pairs = row.map(([x, y]) => (n < 10 ? '' + x + y : '(' + x + ',' + y + ')'))
+          return (
+            <button
+              key={i}
+              aria-pressed={i === fixed[0]}
+              aria-label={
+                'Layer ' + i + ', ' + row.length + (row.length === 1 ? ' word' : ' words')
+              }
+              title={pairs.join(' ')}
+              onClick={() => changeSlice(i)}
+            >
+              <span>{i}</span>
+              <svg viewBox={`0 0 ${n} ${n}`} aria-hidden="true">
+                <path d={guides} className="layer-guide" />
+                {row.map(([x, y]) => (
+                  <circle key={y * n + x} cx={x + 0.5} cy={n - y - 0.5} r=".42" />
+                ))}
+              </svg>
+              <span className="pair-values">
+                {n <= 9 || pairs.length <= 2
+                  ? pairs.join(' ') || '—'
+                  : pairs.slice(0, 2).join(' ') + ' …'}
+              </span>
+              <span className="word-count">{row.length}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function PaperGraph({
   n,
-  vertices,
+  groups,
   fixed,
   selected,
   select,
@@ -49,11 +129,13 @@ export default function PaperGraph({
   openExample,
   showEdges,
 }: Props) {
-  const groups = useMemo(() => groupOrigins(vertices, n), [vertices, n])
   const words = useMemo(() => groups.get(indexOf(fixed, n)) ?? [], [groups, fixed, n])
-  // Only include origins on this graph slice. The full packing view includes
-  // the boxes that extend into a cell plane from other layers as well.
-  const packing = useMemo(() => sectionAt(new Map([[0, words]]), n, []), [words, n])
+  // Only a square has a one-to-one correspondence between the graph
+  // and the numbered packing in Figure 1.
+  const packing = useMemo(
+    () => (fixed.length ? null : sectionAt(groups, n, [])),
+    [groups, n, fixed.length],
+  )
   const ranks = new Map(words.map((v, i) => [cellId(v, n), i + 1]))
   const edges = useMemo(() => paperEdges(n), [n])
   const ids = Array.from({ length: n * n }, (_, i) => i)
@@ -133,113 +215,104 @@ export default function PaperGraph({
           </div>
         </div>
         <div className="graph-companion">
-          {fixed.length === 1 && (
-            <div className="layer-choice">
-              <h3>
-                Layer{' '}
-                <i className="math">
-                  x<sub>3</sub> = {fixed[0]}
-                </i>
-              </h3>
-              <div role="group" aria-label="Word layers">
-                {Array.from({ length: n }, (_, i) => (
-                  <button
-                    key={i}
-                    aria-pressed={i === fixed[0]}
-                    aria-label={'Layer ' + i + ', ' + (groups.get(i)?.length ?? 0) + ' words'}
-                    onClick={() => {
-                      setPointer(undefined)
-                      changeSlice(i)
-                    }}
-                  >
-                    {n <= 9 && (
-                      <svg viewBox={`0 0 ${n} ${n}`} aria-hidden="true">
-                        {(groups.get(i) ?? []).map(([x, y]) => (
-                          <circle key={y * n + x} cx={x + 0.5} cy={n - y - 0.5} r=".44" />
-                        ))}
-                      </svg>
-                    )}
-                    {i}
-                  </button>
-                ))}
+          {!packing ? (
+            <WordLayers
+              groups={groups}
+              n={n}
+              fixed={fixed}
+              changeSlice={(z) => {
+                setPointer(undefined)
+                changeSlice(z)
+              }}
+            />
+          ) : (
+            <div className="numbered">
+              <h3>Square packing</h3>
+              <div
+                className={'paper-table' + (n >= 11 ? ' dense' : '')}
+                role="group"
+                aria-label="Numbered squares"
+                onBlur={() => setPointer(undefined)}
+              >
+                {ids.map((id) => {
+                  const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
+                  const word = packing.cells[cell]?.word
+                  if (!word) return <span key={id} />
+                  const owner = cellId(word, n)
+                  const rank = ranks.get(owner)
+                  return (
+                    <button
+                      key={id}
+                      className={owner === active ? 'tracked' : undefined}
+                      data-join-right={cell % n === word[0] || undefined}
+                      data-join-below={Math.floor(cell / n) !== word[1] || undefined}
+                      tabIndex={cell === owner ? 0 : -1}
+                      aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType !== 'touch') setPointer(owner)
+                      }}
+                      onPointerLeave={() => setPointer(undefined)}
+                      onFocus={(e) => {
+                        if (e.target.matches(':focus-visible')) setPointer(owner)
+                      }}
+                      onClick={() => select(word)}
+                    >
+                      {rank}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="square-caption" aria-live="polite">
+                {active !== undefined ? (
+                  <>
+                    <b>{vertexLabel(tuple(active))}</b>{' '}
+                    {number ? ' · Square ' + number : ' · Outside set'}
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      {words.length} {words.length === 1 ? 'square' : 'squares'}
+                    </span>
+                    <span>{n * n - 4 * words.length} empty cells</span>
+                  </>
+                )}
               </div>
             </div>
           )}
-          <div className="numbered">
-            <h3>{fixed.length ? 'Packing' : 'Square packing'}</h3>
-            <div
-              className={'paper-table' + (n >= 11 ? ' dense' : '')}
-              role="group"
-              aria-label="Numbered squares"
-              onBlur={() => setPointer(undefined)}
-            >
-              {ids.map((id) => {
-                const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
-                const word = packing.cells[cell]?.word
-                if (!word) return <span key={id} />
-                const owner = cellId(word, n)
-                const rank = ranks.get(owner)
-                return (
-                  <button
-                    key={id}
-                    className={owner === active ? 'tracked' : undefined}
-                    data-join-right={cell % n === word[0] || undefined}
-                    data-join-below={Math.floor(cell / n) !== word[1] || undefined}
-                    tabIndex={cell === owner ? 0 : -1}
-                    aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType !== 'touch') setPointer(owner)
-                    }}
-                    onPointerLeave={() => setPointer(undefined)}
-                    onFocus={(e) => {
-                      if (e.target.matches(':focus-visible')) setPointer(owner)
-                    }}
-                    onClick={() => select(word)}
-                  >
-                    {rank}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="square-caption" aria-live="polite">
-              {active !== undefined ? (
-                <>
-                  <b>{vertexLabel(tuple(active))}</b>{' '}
-                  {number ? ' · Square ' + number : ' · Outside set'}
-                </>
-              ) : (
-                <>
-                  <span>
-                    {words.length} {words.length === 1 ? 'square' : 'squares'}
-                  </span>
-                  <span>{n * n - 4 * words.length} empty cells</span>
-                </>
-              )}
-            </div>
-          </div>
         </div>
       </div>
       <div className="figure-line">
         <div className="legend">
           <span>
             <i className="dot filled" />
-            {words.length} in {fixed.length ? 'this layer' : 'the set'}
+            {fixed.length ? (
+              <>
+                <i className="math">
+                  x<sub>3</sub> = {fixed[0]}
+                </i>{' '}
+                · {words.length} {words.length === 1 ? 'word' : 'words'}
+              </>
+            ) : (
+              words.length + ' in the set'
+            )}
           </span>
           <span>
             <i className="dot hollow" />
             Other vertices
           </span>
         </div>
-        <div className="paper-reference">
-          <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
-            Mathew &amp; Östergård, Fig. 1 <ExternalLink />
-          </a>
-          {(n !== 5 || fixed.length > 0) && (
-            <button className="link-btn" onClick={openExample}>
-              Open <Power n={5} d={2} />
-            </button>
-          )}
-        </div>
+        {packing && (
+          <div className="paper-reference">
+            <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
+              Mathew &amp; Östergård, Fig. 1 <ExternalLink />
+            </a>
+            {n !== 5 && (
+              <button className="link-btn" onClick={openExample}>
+                Open <Power n={5} d={2} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </>
   )

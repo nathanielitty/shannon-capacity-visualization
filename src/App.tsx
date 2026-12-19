@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BookOpen } from 'lucide-react'
+import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { verifiedVertices } from './data/verified'
-import { catalog } from './data/catalog'
+import { catalog, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
 import type { Graph } from './components/Controls'
-import { Github, Modal } from './components/common'
-import SatLab from './components/SatLab'
+import { Modal } from './components/common'
+import Verify from './components/Verify'
 import ImportSet from './components/ImportSet'
-import { Bounds, Constructions, Guide } from './components/Library'
+import { Bounds, Constructions } from './components/Library'
 
 const tabs = {
   explorer: 'Explorer',
   constructions: 'Constructions',
   bounds: 'Bounds',
-  sat: 'SAT Lab',
+  sat: 'Verify',
 } as const
 type Tab = keyof typeof tabs
+const graphId = new URLSearchParams(location.search).get('graph')
+const requested = catalog.find((c) => c.id === graphId)
 const initial = catalog.find((c) => c.id === '7-3')!
 const initialGraph: Graph = { n: initial.n, d: initial.d, vertices: initial.vertices! }
 const currentTab = (): Tab => {
@@ -24,10 +26,30 @@ const currentTab = (): Tab => {
   return Object.hasOwn(tabs, hash) ? (hash as Tab) : 'explorer'
 }
 
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const label = dark ? 'Switch to light mode' : 'Switch to dark mode'
+  function toggle() {
+    const theme = dark ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDark(!dark)
+    try {
+      localStorage.setItem('theme', theme)
+    } catch {
+      // Keep the choice for this session when browser storage is disabled.
+    }
+  }
+  return (
+    <button aria-label={label} title={label} onClick={toggle}>
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  )
+}
+
 export default function App() {
   const [tab, setTab] = useState(currentTab)
-  const [dialog, setDialog] = useState<'help' | 'import' | null>(null)
-  const [graph, setGraph] = useState(initialGraph)
+  const [importing, setImporting] = useState(false)
+  const [graph, setGraph] = useState<Graph | null>(requested ? null : initialGraph)
   const [revision, bump] = useState(0)
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState('')
@@ -54,7 +76,7 @@ export default function App() {
     bump((x) => x + 1)
     setLoading(false)
     setFailure('')
-    setDialog(null)
+    setImporting(false)
     const url = new URL(location.href)
     if (
       next.custom ||
@@ -94,14 +116,28 @@ export default function App() {
     [open],
   )
   useEffect(() => {
-    const id = new URLSearchParams(location.search).get('graph')
-    const example = catalog.find((c) => c.id === id)
-    if (example && currentTab() === 'explorer') void load(example.n, example.d)
+    // A deep link can target any tab. Resolve its construction before mounting
+    // the form so that its initial target comes from the requested graph.
+    if (!requested) return
+    const { n, d } = requested
+    const controller = new AbortController()
+    verifiedVertices(requested, controller.signal)
+      .then((vertices) => {
+        if (!controller.signal.aborted) setGraph({ n, d, vertices })
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setFailure('Could not verify this construction. Showing an empty set.')
+        setGraph({ n, d, vertices: [], custom: true })
+      })
+    return () => controller.abort()
+  }, [])
+  useEffect(() => {
     const change = () => {
       pending.current?.abort()
       setLoading(false)
       setTab(currentTab())
-      setDialog(null)
+      setImporting(false)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
@@ -109,18 +145,19 @@ export default function App() {
       window.removeEventListener('hashchange', change)
       pending.current?.abort()
     }
-  }, [load])
+  }, [])
   useEffect(() => {
     document.title = tabs[tab] + ' · Shannon capacity of odd cycles'
   }, [tab])
 
-  function edit(vertices: Vertex[]) {
+  const edit = (vertices: Vertex[]) => {
+    if (!graph) return
     const url = new URL(location.href)
     url.searchParams.delete('graph')
     history.replaceState(null, '', url)
     setGraph({ ...graph, vertices, custom: true })
   }
-  const onImport = () => setDialog('import')
+  const onImport = () => setImporting(true)
   const onOpen = (n: number, d: number, vertices: Vertex[]) =>
     open({ n, d, vertices, custom: true })
 
@@ -138,22 +175,19 @@ export default function App() {
           })}
         </nav>
         <div className="top-tools">
-          <button aria-label="Guide" onClick={() => setDialog('help')}>
-            <BookOpen /> <span className="guide-label">Guide</span>
-          </button>
-          <span className="vr" />
           <a
-            href="https://github.com/nathanielitty/shannon-capacity-visualization"
-            aria-label="Source code on GitHub"
-            title="Source code on GitHub"
+            href={references.itty.url}
+            title="Improved lower bounds for the Shannon capacity of odd cycles"
+            aria-label="Paper by Itty et al. on arXiv"
             target="_blank"
             rel="noreferrer"
           >
-            <Github />
+            Paper <ArrowUpRight />
           </a>
+          <ThemeToggle />
         </div>
       </header>
-      {tab === 'explorer' && (
+      {graph && tab === 'explorer' && (
         <Explorer
           key={revision}
           {...graph}
@@ -163,20 +197,15 @@ export default function App() {
           onEdit={edit}
         />
       )}
-      {tab === 'constructions' && <Constructions load={load} onImport={onImport} />}
-      {tab === 'bounds' && <Bounds graph={graph} load={load} />}
-      {tab === 'sat' && <SatLab {...graph} onOpen={onOpen} onImport={onImport} />}
-      {dialog === 'help' && (
-        <Modal title="Reading the figures" close={() => setDialog(null)}>
-          <Guide load={load} />
-        </Modal>
-      )}
-      {dialog === 'import' && (
-        <Modal title="Import a construction" close={() => setDialog(null)}>
+      {graph && tab === 'constructions' && <Constructions load={load} onImport={onImport} />}
+      {graph && tab === 'bounds' && <Bounds graph={graph} load={load} />}
+      {graph && tab === 'sat' && <Verify {...graph} onOpen={onOpen} />}
+      {graph && importing && (
+        <Modal title="Import a construction" close={() => setImporting(false)}>
           <ImportSet n={graph.n} d={graph.d} onOpen={onOpen} />
         </Modal>
       )}
-      {loading && (
+      {(!graph || loading) && (
         <div className="loading" role="status">
           Loading construction…
         </div>

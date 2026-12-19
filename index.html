@@ -4,7 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf9f5" />
+    <script>
+      // Apply the theme before the first paint, even on a direct link.
+      let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      try {
+        const saved = localStorage.getItem('theme')
+        if (saved === 'dark' || saved === 'light') theme = saved
+      } catch {}
+      document.documentElement.dataset.theme = theme
+    </script>
     <meta
       name="description"
       content="Independent sets, capacity bounds and SAT certificates for strong powers of odd cycles."

@@ -1,19 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ChevronLeft,
-  ChevronRight,
-  Maximize,
-  Minimize,
-  Minus,
-  Pause,
-  Play,
-  Plus,
-  RotateCcw,
-  X,
-} from 'lucide-react'
+import { Maximize, Minimize, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react'
 import { adjacent, type Vertex } from '../math/cycles'
 import { catalog } from '../data/catalog'
 import { digits, indexOf, makeScene, type View } from '../scene/geometry'
+import { indexLayers } from '../scene/layers'
+import Coordinates from '../scene/Coordinates'
 import Viewport from '../scene/Viewport'
 import PaperGraph from '../scene/PaperGraph'
 import Packing from '../scene/Packing'
@@ -28,21 +19,9 @@ function dimensions(view: Layout, d: number) {
   return Math.min(view === 'Lattice' || view === 'Torus' ? 3 : 2, d)
 }
 
-function planes(words: Vertex[], dim: number, d: number, n: number) {
-  if (dim === d) return [0]
-  return [...new Set(words.map((v) => indexOf(v.slice(dim), n)))].sort((a, b) => a - b)
-}
-
-// Start on a populated layer even when a sparse construction skips layer 0.
-function fullestLayer(words: Vertex[], n: number) {
-  const counts = Array<number>(n).fill(0)
-  for (const word of words) counts[word[2]]++
-  return counts.indexOf(Math.max(...counts))
-}
-
 export default function Explorer(props: ExplorerProps) {
   const { n, d, vertices, onEdit } = props
-  const [view, setView] = useState<Layout>(d === 1 ? 'Grid' : d <= 3 ? 'Graph' : 'Pair counts')
+  const [view, setView] = useState<Layout>(d === 1 ? 'Grid' : 'Graph')
   const [full, setFull] = useState(false)
   const [list, setList] = useState<boolean | Filter>(false)
   const [axes, setAxes] = useState<Pair>({ row: 1, col: 0 })
@@ -63,13 +42,11 @@ export default function Explorer(props: ExplorerProps) {
     d >= 3
       ? ['Graph', 'Packing', 'Lattice', 'Pair counts', 'Torus']
       : ['Graph', 'Packing', 'Lattice', 'Torus']
-  const slices = useMemo(
-    () => (view === 'Pair counts' ? [] : planes(vertices, dim, d, n)),
-    [view, d, dim, n, vertices],
-  )
-  const index =
-    sliceIndex ?? (view === 'Graph' && d === 3 ? fullestLayer(vertices, n) : (slices[0] ?? 0))
-  const slice = useMemo(() => digits(index, n, d - dim), [n, d, dim, index])
+  const layers = useMemo(() => indexLayers(vertices, n, d), [vertices, n, d])
+  const index = sliceIndex ?? layers.first
+  const cube = index % layers.stride
+  const plane = dim === 3 ? cube : index
+  const slice = useMemo(() => digits(plane, n, d - dim), [n, d, dim, plane])
   const scene = useMemo(
     () => (canvasView ? makeScene(n, dim, slice, vertices, view) : null),
     [n, dim, slice, vertices, view, canvasView],
@@ -93,24 +70,20 @@ export default function Explorer(props: ExplorerProps) {
   }
   const showView = (v: Layout) => {
     if (view === v) return
-    const nextDim = dimensions(v, d)
-    const keepWord = current && v !== 'Pair counts'
-    const sameAxes = dim === nextDim && view !== 'Pair counts'
     setView(v)
     setSpin(false)
     setZoom(1)
-    if (!keepWord) inspect(undefined)
-    // A carried tile belongs to its origin layer, even when we inspected
-    // it from a different cross section. Follow its full coordinates.
-    setSliceIndex(keepWord ? indexOf(current.slice(nextDim), n) : sameAxes ? index : null)
+    if (v === 'Pair counts') inspect(undefined)
+    // Follow the actual origin of a carried tile across views.
+    if (current) setSliceIndex(indexOf(current.slice(2), n))
   }
   const select = (word: Vertex | undefined) => {
     inspect(word)
     setSpin(false)
   }
   const pick = (word: Vertex) => {
-    if (view === 'Pair counts') setView('Packing')
-    setSliceIndex(indexOf(word.slice(dim), n))
+    if (view === 'Pair counts') setView('Graph')
+    setSliceIndex(indexOf(word.slice(2), n))
     setAppearance((a) => ({ ...a, highlight: true }))
     setZoom(1)
     setReset((x) => x + 1)
@@ -152,11 +125,10 @@ export default function Explorer(props: ExplorerProps) {
             <span>{props.custom ? 'Custom construction' : (entry?.name ?? 'Empty set')}</span>
           </h1>
           <span className="graph-counts">
-            {count(total)} vertices <b>·</b> {count(edges)} edges
             <span className="mobile-total">
-              {' '}
-              <b>·</b> {count(vertices.length)} selected
+              {count(vertices.length)} words <b>·</b>{' '}
             </span>
+            {count(total)} vertices <b>·</b> {count(edges)} edges
           </span>
         </div>
         <Parameters {...props} />
@@ -181,66 +153,23 @@ export default function Explorer(props: ExplorerProps) {
             {full ? <Minimize /> : <Maximize />}
           </button>
         </div>
-        {view !== 'Pair counts' && d > dim && (canvasView || d > 3) && (
-          <div className="slices">
-            <button
-              className="icon-btn"
-              aria-label="Previous slice"
-              disabled={index === 0}
-              onClick={() => changeSlice(index - 1)}
-            >
-              <ChevronLeft />
-            </button>
-            <label>
-              Slice{' '}
-              <input
-                type="number"
-                style={{ width: Math.max(3, String(index + 1).length + 1) + 'ch' }}
-                min="1"
-                max={n ** (d - dim)}
-                key={index}
-                defaultValue={index + 1}
-                onBlur={(e) => {
-                  const v = Number(e.target.value)
-                  if (Number.isInteger(v) && v > 0 && v <= n ** (d - dim)) changeSlice(v - 1)
-                  else e.target.value = String(index + 1)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur()
-                }}
-              />
-            </label>
-            <button
-              className="icon-btn"
-              aria-label="Next slice"
-              disabled={index === n ** (d - dim) - 1}
-              onClick={() => changeSlice(index + 1)}
-            >
-              <ChevronRight />
-            </button>
-            {slices.some((x) => x !== index) && (
-              <button
-                className="link-btn"
-                title="Next slice with a word origin"
-                onClick={() => changeSlice(slices.find((x) => x > index) ?? slices[0])}
-              >
-                Next with origins
-              </button>
-            )}
-            <span>
-              {view === 'Packing' ? 'Fixed cell coordinates' : 'Fixed word coordinates'}{' '}
-              <code>{vertexLabel(slice)}</code>
-            </span>
-          </div>
+        {view !== 'Pair counts' && d > 3 && (
+          <Coordinates
+            n={n}
+            d={d}
+            cube={cube}
+            neighbor={layers.neighbor}
+            change={(id) => changeSlice(layers.layerFor(id))}
+          />
         )}
         {view === 'Graph' && (
           <PaperGraph
             n={n}
-            vertices={vertices}
+            groups={layers.groups}
             fixed={slice}
             selected={current}
             select={select}
-            changeSlice={changeSlice}
+            changeSlice={(z) => changeSlice(z * layers.stride + cube)}
             openExample={() => props.load(5, 2)}
             showEdges={appearance.edges}
           />
@@ -248,9 +177,9 @@ export default function Explorer(props: ExplorerProps) {
         {view === 'Packing' && (
           <Packing
             n={n}
-            vertices={vertices}
+            groups={layers.groups}
             fixed={slice}
-            changeSlice={changeSlice}
+            changeSlice={(z) => changeSlice(z * layers.stride + cube)}
             select={select}
             selected={current}
           />
@@ -271,7 +200,7 @@ export default function Explorer(props: ExplorerProps) {
           <>
             <div className="graph-scene">
               <Viewport
-                key={view + dim + index}
+                key={view + dim + plane}
                 scene={scene}
                 appearance={appearance}
                 spin={spin && !list}

@@ -16,8 +16,7 @@
 }
 
 .footnote a,
-.notes a,
-.guide a {
+.notes a {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -318,15 +317,6 @@
   font: italic 1.09em var(--display);
 }
 
-.guide h3 {
-  margin-top: 20px;
-}
-
-.guide .btn {
-  margin-top: 16px;
-}
-
-.guide .power,
 .chart-note .power {
   font-size: 1.35em;
   vertical-align: middle;
@@ -336,8 +326,7 @@
   .filters button:hover,
   .entry-source:hover,
   .footnote a:hover,
-  .notes a:hover,
-  .guide a:hover {
+  .notes a:hover {
     color: var(--text);
   }
 

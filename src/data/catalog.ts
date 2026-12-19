@@ -15,7 +15,7 @@ export interface Construction {
   vertices?: Vertex[]
 }
 
-const references = {
+export const references = {
   survey: { source: 'Mathew & Östergård', url: 'https://arxiv.org/abs/1504.01472' },
   itty: { source: 'Itty et al.', url: 'https://arxiv.org/abs/2607.21517' },
   polak: { source: 'Polak & Schrijver', url: 'https://arxiv.org/abs/1808.07438' },

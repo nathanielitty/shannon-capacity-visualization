@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 
 test('checks a catalog witness and opens that construction in Explorer', async ({ page }) => {
   await page.getByLabel('Cycle length').selectOption('9')
-  await page.getByLabel('Power').selectOption('2')
+  await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('2')
   await expect(page.getByLabel('Target k')).toHaveValue('18')
   await page.getByRole('button', { name: 'Check target' }).click()
   await expect(page.getByRole('heading', { name: 'SAT', exact: true })).toBeVisible()
@@ -49,11 +49,11 @@ test('replays a pinned UNSAT proof and rejects an incomplete tree', async ({ pag
   const proof = await download(page, 'Save proof')
 
   // Switch problems first so the previous verdict cannot satisfy the replay check.
-  await page.getByLabel('Power').selectOption('2')
+  await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('2')
   await expect(verdict).toBeHidden()
   await loadResult(page, proof)
   await expect(verdict).toBeVisible()
-  await expect(page.getByLabel('Power')).toHaveValue('3')
+  await expect(page.getByRole('combobox', { name: 'Power', exact: true })).toHaveValue('3')
   await expect(page.getByLabel('Target k')).toHaveValue('34')
   await expect(page.getByRole('checkbox')).toBeChecked()
 
@@ -77,7 +77,7 @@ test('exports the five-cycle CNF and validates imported models against its edges
   page,
 }) => {
   await page.getByLabel('Cycle length').selectOption('5')
-  await page.getByLabel('Power').selectOption('1')
+  await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('1')
   await expect(page.getByLabel('Target k')).toHaveValue('2')
   const cnf = await download(page, 'Download DIMACS CNF')
   const [header, ...clauses] = cnf

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ExternalLink, Upload } from 'lucide-react'
+import { ExternalLink, Upload } from 'lucide-react'
 import { catalog } from '../data/catalog'
 import { theta } from '../math/cycles'
 import { count, Power } from './common'
@@ -221,64 +221,5 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
         .
       </p>
     </main>
-  )
-}
-
-export function Guide({ load }: OpenExample) {
-  return (
-    <div className="guide">
-      <p>
-        Start with the five-cycle. Pick any filled vertex. Its eight neighbors are the words you
-        could confuse with it. None of those neighbors belongs to the set.
-      </p>
-      <button className="btn" onClick={() => load(5, 2)}>
-        Open the five-cycle square <ChevronRight />
-      </button>
-      <h3>How to read the two figures</h3>
-      <p>
-        Read 21 as (2, 1). The first coordinate increases to the right and the second goes up.
-        Curved edges wrap around the grid. The graph and numbered squares follow{' '}
-        <a target="_blank" rel="noreferrer" href="https://arxiv.org/pdf/1504.01472#page=3">
-          Figure 1 in Mathew and Östergård
-        </a>
-        .
-      </p>
-      <p>
-        In the five-cycle example, select 34. All four cells marked 5 belong to that word, even
-        though two appear at the bottom. Every box covers its starting symbol and the next symbol in
-        each position. Two distinct words share an edge exactly when their boxes overlap.
-      </p>
-      <h3>Where do 33 words fit?</h3>
-      <p>
-        Choosing three safe symbols independently on each of three uses of the seven-cycle gives 27
-        words. A coordinated choice gives 33.
-      </p>
-      <button className="btn" onClick={() => load(7, 3)}>
-        Open the 33-word set <ChevronRight />
-      </button>
-      <p>
-        In Graph, choose layer 0. Three words start there. Switch to Packing and you’ll see seven
-        more boxes extending from layer 6. An empty cell alone doesn’t guarantee space for a box.
-        Select it to check the candidate against the full set.
-      </p>
-      <p>
-        Cube shows three coordinates at once. Drag to rotate, use + and − to zoom or press [ and ]
-        to step through vertices. In Torus the third coordinate shifts both angles, so screen
-        distance can be misleading. Pair counts summarize the full set by two positions. Select a
-        count to inspect the words behind it.
-      </p>
-      <h3>Check a claim</h3>
-      <p>
-        Verification checks independence. To prove the set is maximum for this power, rule out one
-        more vertex without pins. Try the five-cycle at power two in <a href="#sat">SAT Lab</a> with
-        targets 5 and 6.
-      </p>
-      <p>
-        Download your edits before changing graphs or reloading.{' '}
-        <a href={credits} target="_blank" rel="noreferrer">
-          Data sources and credits
-        </a>
-      </p>
-    </div>
   )
 }

@@ -21,7 +21,7 @@ async function readFile(file: File, current: Problem): Promise<CheckedResult> {
       problem.n > 15 ||
       problem.d > 10
     ) {
-      throw new Error('Choose a JSON witness or proof saved by SAT Lab.')
+      throw new Error('Choose a saved JSON witness or proof.')
     }
     return { problem, result }
   }

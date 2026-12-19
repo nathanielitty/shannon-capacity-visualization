@@ -1,14 +1,14 @@
 import { useId, useMemo, useState } from 'react'
 import type { Vertex } from '../math/cycles'
 import { vertexLabel } from '../components/Controls'
-import { groupOrigins, sectionAt, type Section } from './packing'
+import { sectionAt, type Section } from './packing'
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const copies = (x: number, n: number) => (x === n - 1 ? [x, -1] : [x])
 type DiagramProps = { section: Section; n: number; emphasis?: Vertex; small?: boolean }
 
 // Clip copies across the seams. Internal crosshairs are single-cell boundaries,
-// while a white gutter separates footprints belonging to different words.
+// while a gutter separates footprints belonging to different words.
 function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
   const id = useId()
   const pad = small ? 0.065 : 0.032
@@ -16,10 +16,10 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
     <svg className="tiles" aria-hidden="true" viewBox={'0 0 ' + n + ' ' + n}>
       <defs>
         <pattern id={id} width=".16" height=".16" patternUnits="userSpaceOnUse">
-          <rect width=".16" height=".16" fill="#e2dbce" />
+          <rect width=".16" height=".16" fill="var(--carry)" />
           <path
             d="M0 .16 .16 0 M-.08 .08 .08 -.08 M.08 .24 .24 .08"
-            stroke="#978d80"
+            stroke="var(--hatch)"
             strokeWidth=".019"
           />
         </pattern>
@@ -29,7 +29,7 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
         range(n).map((i) => (
           <path
             key={i}
-            stroke="#ccc7bc"
+            stroke="var(--grid)"
             strokeWidth="1"
             vectorEffect="non-scaling-stroke"
             d={'M' + i + ' 0v' + n + ' M0 ' + i + 'h' + n}
@@ -54,7 +54,7 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
                         : startsHere
                           ? 'var(--accent)'
                           : small
-                            ? '#bab3a7'
+                            ? 'var(--rule)'
                             : 'url(#' + id + ')'
                     }
                   />
@@ -62,12 +62,12 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
                     <path
                       d="M1 .03V1.97M.03 1H1.97"
                       fill="none"
-                      stroke={startsHere || active ? '#ffffff70' : '#817868'}
+                      stroke={startsHere || active ? 'var(--veil)' : 'var(--ink)'}
                       strokeWidth="1"
                       vectorEffect="non-scaling-stroke"
                     />
                   )}
-                  {startsHere && !small && <circle cx=".5" cy="1.5" r=".112" fill="#fff" />}
+                  {startsHere && !small && <circle cx=".5" cy="1.5" r=".112" fill="var(--paper)" />}
                 </g>
               )),
             )}
@@ -79,7 +79,7 @@ function Diagram({ section, n, emphasis, small = false }: DiagramProps) {
 }
 
 interface Props {
-  vertices: Vertex[]
+  groups: Map<number, Vertex[]>
   n: number
   fixed: Vertex
   changeSlice: (index: number) => void
@@ -87,13 +87,12 @@ interface Props {
   selected?: Vertex
 }
 
-export default function Packing({ vertices, n, fixed, changeSlice, select, selected }: Props) {
+export default function Packing({ groups, n, fixed, changeSlice, select, selected }: Props) {
   const [hover, setHover] = useState<number | null>(null)
   const [cursor, setCursor] = useState(0)
-  const groups = useMemo(() => groupOrigins(vertices, n), [n, vertices])
   const layers = useMemo(
-    () => (fixed.length === 1 ? range(n).map((z) => sectionAt(groups, n, [z])) : null),
-    [groups, n, fixed.length],
+    () => (fixed.length ? range(n).map((z) => sectionAt(groups, n, [z, ...fixed.slice(1)])) : null),
+    [groups, n, fixed],
   )
   const section = useMemo(
     () => layers?.[fixed[0]] ?? sectionAt(groups, n, fixed),
@@ -183,7 +182,13 @@ export default function Packing({ vertices, n, fixed, changeSlice, select, selec
               {layers.map((layer, i) => (
                 <button
                   key={i}
-                  aria-label={'Plane ' + i + ', ' + layer.starts + ' origins'}
+                  aria-label={
+                    'Plane ' +
+                    i +
+                    ', ' +
+                    layer.starts +
+                    (layer.starts === 1 ? ' origin' : ' origins')
+                  }
                   aria-pressed={fixed[0] === i}
                   onClick={() => {
                     setHover(null)
@@ -209,12 +214,20 @@ export default function Packing({ vertices, n, fixed, changeSlice, select, selec
       <div className="packing-key">
         <span>
           <i className="symbol start" />
-          {section.starts} {fixed.length === 0 ? 'words' : 'start here'}
+          {section.starts}{' '}
+          {fixed.length === 0
+            ? section.starts === 1
+              ? 'word'
+              : 'words'
+            : section.starts === 1
+              ? 'starts here'
+              : 'start here'}
         </span>
         {fixed.length > 0 && (
           <span>
             <i className="symbol carry" />
-            {carry} {layers ? 'from plane ' + ((fixed[0] + n - 1) % n) : 'from other planes'}
+            {carry}{' '}
+            {fixed.length === 1 ? 'from plane ' + ((fixed[0] + n - 1) % n) : 'from other planes'}
           </span>
         )}
         <span>

@@ -74,10 +74,13 @@ test('follows a catalog link and drills into a pair in the entire tenth power', 
   await page.getByRole('button', { name: /Open C7 power 10/ }).click()
   await expect(page.locator('.set-size strong')).toHaveText('134,753', { timeout: 20000 })
   await expect(page).toHaveURL(/graph=7-10/)
-  await expect(button(page, 'Pair counts')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Pair counts').click()
   await expect(page.locator('.pair-view .matrix button')).toHaveCount(49)
   await button(page, 'View vertices').click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.vertex-list')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Pair counts' }).click()
   const cells = dialog.locator('.matrix button')
   await expect(cells).toHaveCount(49)
   expect((await cells.allTextContents()).reduce((s, x) => s + Number(x), 0)).toBe(134753)
@@ -93,7 +96,7 @@ test('fits mobile views and scrolls the selected point into view', async ({ page
   await button(page, 'View vertices').click()
   await button(page, '(0, 0, 0)').click()
   await expect(page.locator('.inspector')).toBeInViewport()
-  for (const tab of ['Constructions', 'Bounds', 'SAT Lab', 'Explorer']) {
+  for (const tab of ['Constructions', 'Bounds', 'Verify', 'Explorer']) {
     await page.getByRole('link', { name: tab, exact: true }).click()
     await expect(page.locator('nav a[aria-current]')).toHaveText(tab)
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
@@ -147,7 +150,7 @@ test('links all five words and numbered squares of Figure 1 across both seams', 
 test('distinguishes word layers from boxes carried into a packing plane', async ({ page }) => {
   await page.goto('/')
   await button(page, 'Layer 0, 3 words').click()
-  await expect(page.locator('.paper-table button')).toHaveCount(12)
+  await expect(page.locator('.paper-table')).toHaveCount(0)
   await button(page, 'Inspect vertex (5, 0, 0)').click()
   await expect(page.locator('.inspector')).toContainText('(5, 6, 6)')
   await expect(button(page, 'Add to set')).toHaveCount(0)
@@ -194,20 +197,20 @@ test('changes pair axes and follows a cell to a specific section in power four',
 }) => {
   await page.goto('/?graph=7-4')
   await expect(page.locator('.set-size strong')).toHaveText('108')
+  await button(page, 'Pair counts').click()
   await page.getByRole('combobox', { name: 'Rows', exact: true }).selectOption('0')
   await expect(page.getByRole('combobox', { name: 'Columns', exact: true })).toHaveValue('1')
   await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3')
   await page.locator('.pair-view .matrix button:enabled').first().click()
   await expect(page.locator('.filter-tag')).toContainText('position 4')
   await page.locator('.vertex-list button').first().click()
-  await expect(button(page, 'Packing')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.inspector')).toContainText('In the independent set')
   await button(page, 'Close vertex details').click()
-  const slice = page.getByLabel('Slice', { exact: true })
-  await slice.fill('1')
-  await slice.press('Enter')
-  await button(page, 'Next slice').click()
-  await expect(slice).toHaveValue('2')
+  const coord = page.getByLabel('Coordinate 4')
+  await coord.selectOption('0')
+  await button(page, 'Next occupied cube').click()
+  await expect(coord).toHaveValue('1')
 })
 
 test('shows each word in its own layer preview and retains keyboard focus when switching layers', async ({
@@ -230,7 +233,7 @@ test('shows each word in its own layer preview and retains keyboard focus when s
   await expect(layer).toBeFocused()
   await expect(layer).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.paper-vertices .member')).toHaveCount(3)
-  await expect(page.locator('.paper-table button')).toHaveCount(12)
+  await expect(page.locator('.paper-table')).toHaveCount(0)
 })
 
 test('reports the same lower bound in Explorer and Bounds', async ({ page }) => {
@@ -239,4 +242,69 @@ test('reports the same lower bound in Explorer and Bounds', async ({ page }) => 
   const bound = await page.locator('.comparison strong').first().innerText()
   await button(page, 'How bounds work').click()
   await expect(button(page, 'Open power 3').locator('.bound-value')).toHaveText(bound)
+})
+
+test('opens the 367-word example on a most populated layer and keeps its coordinates across views', async ({
+  page,
+}) => {
+  await page.goto('/?graph=7-5')
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.set-size strong')).toHaveText('367')
+  await expect(page.locator('.paper-vertices .member')).toHaveCount(2)
+  await expect(page.getByLabel('Coordinate 4')).toHaveValue('0')
+  await expect(page.getByLabel('Coordinate 5')).toHaveValue('3')
+  await expect(button(page, 'Inspect vertex (5, 0, 0, 0, 3), in set')).toBeVisible()
+  await button(page, 'Layer 1, 1 word').click()
+  await button(page, 'Packing').click()
+  await expect(button(page, 'Plane 1, 1 origin')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Cube').click()
+  await button(page, 'Graph').click()
+  await expect(button(page, 'Layer 1, 1 word')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Next occupied cube').click()
+  await expect(page.getByLabel('Coordinate 4')).toHaveValue('1')
+  await expect(page.getByLabel('Coordinate 5')).toHaveValue('3')
+  await button(page, 'Previous occupied cube').click()
+  await expect(page.locator('.paper-vertices .member')).toHaveCount(2)
+})
+
+test('keeps the linked construction on Verify, including after reload', async ({ page }) => {
+  await page.goto('/?graph=7-7#sat')
+  await expect(page.getByLabel('Target k')).toHaveValue('3670')
+  await page.reload()
+  await expect(page.getByLabel('Target k')).toHaveValue('3670')
+  await button(page, 'Check target').click()
+  await expect(page.locator('.sat-outcome')).toContainText('3,670 distinct vertices')
+  await page.getByRole('link', { name: 'Explorer', exact: true }).click()
+  await expect(page.locator('.set-size strong')).toHaveText('3,670')
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('applies the system theme and keeps a manual choice across routes and reloads', async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  const header = page.locator('.topbar')
+  await expect(header.getByRole('link', { name: /Paper/ })).toHaveAttribute(
+    'href',
+    'https://arxiv.org/abs/2607.21517',
+  )
+  await expect(header.locator('[href*="github.com"],[aria-label="Guide"]')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await button(page, 'Cube').click()
+  await button(page, 'Zoom in').click()
+  const corner = () =>
+    page
+      .locator('canvas')
+      .evaluate((canvas: HTMLCanvasElement) =>
+        Array.from(canvas.getContext('2d')!.getImageData(1, 1, 1, 1).data),
+      )
+  await expect.poll(corner).toEqual([27, 27, 26, 255])
+  await button(page, 'Switch to light mode').click()
+  await expect.poll(corner).toEqual([250, 249, 245, 255])
+  await expect(page.getByLabel('Zoom', { exact: true })).toHaveText('110%')
+  await page.getByRole('link', { name: 'Verify', exact: true }).click()
+  await page.reload()
+  await expect(button(page, 'Switch to dark mode')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })

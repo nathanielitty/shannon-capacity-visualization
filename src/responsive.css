@@ -15,9 +15,6 @@
     margin-bottom: 12px;
   }
 
-  .set-size strong {
-    font-size: 36px;
-  }
   .set-tools {
     margin-top: 12px;
   }
@@ -29,12 +26,6 @@
   }
 }
 @media (max-width: 1220px) {
-  .identity {
-    display: grid;
-  }
-  .identity h1 {
-    font-size: 36px;
-  }
   .params {
     gap: 20px;
   }
@@ -93,9 +84,6 @@
     gap: 12px;
     margin-top: 20px;
   }
-  .pair-view > p {
-    align-self: start;
-  }
   .pair-view .pair-selectors {
     display: flex;
     width: 100%;
@@ -148,9 +136,6 @@
   }
   .graph-scene {
     height: clamp(360px, 65dvh, 540px);
-  }
-  .slices span {
-    margin-left: 0;
   }
 }
 @media (max-width: 710px) {
@@ -301,17 +286,6 @@
     font-size: 13px;
   }
   .stage-footer {
-    font-size: 13px;
-  }
-  .slices {
-    gap: 4px;
-  }
-  .slices span {
-    flex-basis: 100%;
-    font-size: 13px;
-  }
-  .slices .link-btn {
-    margin-left: auto;
     font-size: 13px;
   }
 }

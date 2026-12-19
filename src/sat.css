@@ -1,3 +1,29 @@
+.sat-page {
+  max-width: 1040px;
+}
+.sat-page > h1 {
+  font-size: clamp(27px, 3vw, 34px);
+}
+.sat-layout h2 {
+  font-size: 22px;
+}
+.sat-query {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.sat-encoding details {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.sat-encoding summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.sat-report .sat-help {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 0;
+}
 .sat-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -79,7 +105,10 @@
 }
 
 .sat-report {
-  margin-top: 36px;
+  margin-top: 20px;
+}
+.sat-report:has(.sat-outcome, [role='alert']) {
+  margin-top: 28px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
@@ -89,7 +118,7 @@
 }
 
 .sat-report [role='alert'] {
-  color: #a02d24;
+  color: var(--accent);
   margin: 0;
 }
 
@@ -109,7 +138,7 @@
 }
 
 .sat-demo[data-conflict='true'] {
-  --clause: #a02d24;
+  --clause: var(--accent);
 }
 
 .sat-edge {
@@ -187,7 +216,7 @@
 }
 
 .sat-stats {
-  margin: 20px 0;
+  margin: 22px 0;
   font-size: 15px;
 }
 
@@ -197,7 +226,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 4px 16px;
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   padding: 8px 0;
 }
 

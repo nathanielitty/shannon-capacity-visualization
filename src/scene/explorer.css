@@ -17,7 +17,7 @@
 .identity,
 .view-tools,
 .legend,
-.slices,
+.coordinates,
 .stage-footer,
 .transport,
 .set-tools,
@@ -64,17 +64,15 @@
 }
 
 .identity {
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 20px;
-  row-gap: 8px;
+  display: grid;
+  gap: 4px;
 }
 .identity h1 {
   display: flex;
   gap: 16px;
   align-items: center;
   min-width: 0;
-  font-size: clamp(36px, 3.1vw, 48px);
+  font-size: clamp(26px, 2.5vw, 33px);
 }
 .identity .power {
   font-size: 1.1em;
@@ -83,6 +81,7 @@
   border-right: 1px solid var(--rule);
 }
 .graph-counts {
+  text-wrap: balance;
   font-size: 14px;
   color: var(--muted);
 }
@@ -101,34 +100,41 @@
 .expand {
   color: var(--muted);
 }
-.slices {
+.coordinates {
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: 14px;
+  gap: 4px 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
 }
-.slices input {
-  color: var(--text);
-  border: 0;
+.coordinates label,
+.cube-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.coordinates select {
+  background: var(--bg);
+  border: none;
   border-bottom: 1px solid var(--rule);
-  background: none;
   font: 14px var(--mono);
-  appearance: textfield;
-}
-.slices input::-webkit-inner-spin-button {
-  appearance: none;
-}
-.slices span {
-  color: var(--muted);
-  margin-left: auto;
-  text-align: left;
-}
-.slices code {
-  font: 13px var(--mono);
-}
-.slices .icon-btn {
-  width: 24px;
   height: 32px;
+  cursor: pointer;
+}
+.coordinates i {
+  font-size: 17px;
+  color: var(--muted);
+}
+.cube-step {
+  margin-left: auto;
+}
+.cube-step .icon-btn {
+  height: 32px;
+  width: 32px;
+}
+@media (max-width: 710px) {
+  .coordinates {
+    gap: 4px 10px;
+  }
 }
 .packing {
   --unit: clamp(23px, 2.2vw, 36px);
@@ -217,7 +223,7 @@
   grid-template-rows: var(--tracks);
 }
 .cell-targets button:focus-visible {
-  outline: 2px solid #171f23;
+  outline: 2px solid var(--text);
   outline-offset: -4px;
 }
 .planes {
@@ -305,14 +311,14 @@
   content: '';
   width: 5px;
   height: 5px;
-  background: white;
+  background: var(--paper);
   border-radius: 100%;
 }
 .symbol.carry {
-  background: repeating-linear-gradient(135deg, #e2dbce 0 3px, #978d80 3px 4px);
+  background: repeating-linear-gradient(135deg, var(--carry) 0 3px, var(--hatch) 3px 4px);
 }
 .symbol.empty {
-  background: #faf9f5;
+  background: var(--bg);
   border: 1px solid var(--rule);
 }
 .inspector {
@@ -357,7 +363,7 @@
 }
 .pair-view .matrix-scroll {
   grid-column: 1;
-  grid-row: 1/4;
+  grid-row: 1/3;
   max-height: none;
 }
 .pair-view .matrix {
@@ -371,7 +377,7 @@
 .pair-view .pair-selectors {
   display: grid;
   margin: 0;
-  align-self: start;
+  align-self: end;
 }
 .pair-view .list-nav {
   grid-column: 2;
@@ -379,10 +385,6 @@
   align-self: start;
   margin: 0;
   gap: 8px;
-}
-.pair-view > p {
-  color: var(--muted);
-  align-self: end;
 }
 .pair-view .list-nav span:first-child {
   width: 100%;
@@ -504,8 +506,8 @@ body:has(.explorer.expanded) {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 22px;
-  margin: 0 0 16px;
+  font-size: 21px;
+  margin: 0 0 12px;
 }
 .controls .link-btn {
   margin-left: auto;
@@ -556,8 +558,8 @@ body:has(.explorer.expanded) {
 }
 .set-size strong {
   color: var(--text);
-  font: 500 44px/1 var(--display);
-  letter-spacing: -0.02em;
+  font-size: 16px;
+  font-weight: 500;
 }
 .set-size span {
   font-size: 15px;
@@ -568,7 +570,7 @@ body:has(.explorer.expanded) {
   gap: 8px;
   color: var(--muted);
   font-size: 14px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 .attribution a {
   display: inline-flex;
@@ -678,14 +680,6 @@ body:has(.explorer.expanded) {
   color: var(--text);
   margin-left: 4px;
 }
-.read-view {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
-.display-options {
-  margin-top: 16px;
-}
 .toggle {
   display: flex;
   text-align: left;
@@ -708,18 +702,18 @@ body:has(.explorer.expanded) {
   content: '';
   height: 8px;
   width: 4px;
-  border: solid white;
+  border: solid var(--bg);
   border-width: 0 2px 2px 0;
   transform: translateY(-1px) rotate(45deg);
 }
 @media (hover: hover) and (pointer: fine) {
   .plane-index button:hover,
   .stepper button:hover:enabled {
-    background: #eee9e0;
+    background: var(--tint);
     color: var(--text);
   }
   .cell-targets button:hover {
-    outline: 1px solid #263b38;
+    outline: 1px solid var(--text);
     outline-offset: -1px;
   }
   .play:hover {

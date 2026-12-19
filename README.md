@@ -2,7 +2,7 @@
 
 Explore independent sets in strong powers of odd cycles. The catalog includes 29 constructions, from the five-cycle to a [134,753-word set in the tenth power of the seven-cycle](https://arxiv.org/abs/2607.21517).
 
-![One layer of the 33-word construction on the seven-cycle, with its graph and numbered packing side by side](docs/explorer.png)
+![The seven layers of the 33-word set, with the graph of layer 4 on the left](docs/explorer.png)
 
 ## Run locally
 
@@ -19,13 +19,15 @@ Open the local URL printed by Vite. The app runs in the browser. It needs no ser
 
 1. **Follow a square across a boundary.** Open the five-cycle at power two. In Graph, select 34. The four cells labeled 5 light up in two pieces, one at the top and one at the bottom. The graph and numbering follow [Mathew and Östergård, Figure 1](https://arxiv.org/pdf/1504.01472#page=3). Use the arrow keys to follow coordinates across either boundary and Enter to inspect a vertex.
 2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Packing to see the box from (5, 6, 6) wrap into plane 0. Switch to Cube to see all 33 words together.
-3. **Prove a maximum.** In SAT Lab, choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
+3. **Prove a maximum.** In Verify, choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
 
 ## Choosing a view
 
-Graph shows all edges in a two-dimensional layer. Its numbered squares belong to words that start in that layer. Packing shows a cross section of the actual boxes, including those that start elsewhere. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
+Graph opens first for every power from two onward. At power two, each numbered square corresponds to a highlighted vertex. At higher powers the graph shows one layer at a time, starting with a layer that contains the most words. The layer table groups the pairs $(x_1,x_2)$ by $x_3$. Above power three, choose the remaining coordinates directly or step through occupied cubes with the arrows.
 
-For power four and above, Pair counts opens first. Pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it in a cross section. The counts cover the whole set, but they lose information about the remaining coordinates. Every edit checks the full words.
+Packing shows a cross section of the actual boxes, including those that start elsewhere. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
+
+In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. The counts cover the whole set, but they lose information about the remaining coordinates. Every edit checks the full words.
 
 Cube and Torus show up to three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices. Torus shows periodicity. Its projection can place unrelated vertices close together.
 
@@ -47,7 +49,7 @@ The checker rejects duplicates, out-of-range coordinates and adjacent pairs. A v
 
 The DIMACS export numbers vertices from 1 in lexicographic order. For a tuple $(a_1,\ldots,a_d)$, the variable is $1+\sum_i a_i n^{d-i}$. Each edge contributes a clause $\neg x_i\lor\neg x_j$. Unit clauses fix pins. A sequential counter requires at least $k$ selected vertices. Export is limited to 1,200,000 clauses.
 
-Load a DIMACS solver model using lines starting with `v`. SAT Lab checks the selected vertices against the graph, target and pins. The general construction importer checks independence without a target. Both ignore auxiliary assignments when extracting vertices. Plain coordinate and model imports are limited to 8 MiB and 150,000 selected vertices, or 10,000 when the graph has over 300 million vertices.
+Load a DIMACS solver model using lines starting with `v`. Verify checks the selected vertices against the graph, target and pins. The general construction importer checks independence without a target. Both ignore auxiliary assignments when extracting vertices. Plain coordinate and model imports are limited to 8 MiB and 150,000 selected vertices, or 10,000 when the graph has over 300 million vertices.
 
 The local solver first checks available witnesses. For graphs of up to 512 vertices it can also run a bounded search. A timeout or an exhausted budget is **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
 

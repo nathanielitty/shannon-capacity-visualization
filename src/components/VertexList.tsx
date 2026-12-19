@@ -5,7 +5,7 @@ import { type Graph, vertexLabel } from './Controls'
 import { count, Modal } from './common'
 
 // Discrete steps keep the labels legible, including the middle of the scale.
-const countColors = ['#f4efe9', '#f0d6c7', '#eab399', '#dd8a69', '#b64329', '#94301e', '#702215']
+const countColors = Array.from({ length: 7 }, (_, i) => 'var(--tone-' + i + ')')
 
 export type Pair = { row: number; col: number }
 export function PairCounts({
@@ -31,10 +31,6 @@ export function PairCounts({
   const labels = Array.from({ length: n }, (_, i) => i)
   return (
     <>
-      <p>
-        Each cell counts words with the given pair of values. Select a nonempty cell to inspect its
-        words.
-      </p>
       <div className="pair-selectors">
         {(['row', 'col'] as const).map((key) => (
           <label key={key}>
@@ -84,7 +80,7 @@ export function PairCounts({
                     onClick={() => choose({ row: y, col: x })}
                     style={{
                       backgroundColor: countColors[tone],
-                      color: tone >= 4 ? 'white' : 'var(--text)',
+                      color: tone >= 4 ? 'var(--bg)' : 'var(--text)',
                     }}
                   >
                     {value}
@@ -125,7 +121,7 @@ export default function VertexList({
 }: Graph & { pick: (v: Vertex) => void; close: () => void; filter?: { axes: Pair; cell: Pair } }) {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
-  const [map, setMap] = useState(!filter && d >= 4)
+  const [map, setMap] = useState(false)
   const [axes, setAxes] = useState<Pair>(filter?.axes ?? { row: 1, col: 0 })
   const [cell, setCell] = useState<Pair | null>(filter?.cell ?? null)
   const results = useMemo(() => {
@@ -170,7 +166,6 @@ export default function VertexList({
         <PairCounts vertices={vertices} n={n} d={d} {...axes} choose={choose} setAxis={setAxes} />
       ) : (
         <>
-          <p>Select a vertex to locate it on the graph. Each coordinate runs from 0 to {n - 1}.</p>
           {cell && (
             <button className="btn filter-tag" onClick={() => choose(null)}>
               Position {axes.row + 1} = {cell.row}, position {axes.col + 1} = {cell.col} <X />
