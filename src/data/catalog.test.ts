@@ -49,6 +49,9 @@ describe('construction catalog', () => {
       new Response(null, { status: 404 }),
       new Response('0 1\n2 3'),
       new Response('7 1'),
+      new Response('0x3 1'),
+      new Response('1.00000000000000000001 2'),
+      new Response('1 2 3'),
     ]) {
       vi.stubGlobal('fetch', async () => response)
       await expect(loadVertices(c)).rejects.toThrow()

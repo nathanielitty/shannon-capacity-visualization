@@ -1,7 +1,12 @@
-import { verify, type Vertex } from '../math/cycles'
+import { MAX_BOX_CELLS, verify, type Vertex } from '../math/cycles'
 
 const MAX_CLAUSES = 1_200_000
 export const MAX_IMPORT_BYTES = 8 * 1024 * 1024
+
+/** Keep the same limits for plain witnesses and saved JSON certificates. */
+export function maxImportVertices(n: number, d: number): number {
+  return order(n, d) <= MAX_BOX_CELLS && d <= 10 ? 150_000 : 10_000
+}
 
 function order(n: number, d: number) {
   if (!Number.isSafeInteger(n) || n < 3 || n % 2 === 0) {
@@ -173,10 +178,17 @@ export function parseWitness(
   const { vertices: count, variables } = estimate(n, d, k ?? 0, pins)
   // Without a target, bound auxiliary IDs by maximizing k(N-k+1) over k.
   const maxVariable = k === undefined ? count + Math.floor((count + 1) ** 2 / 4) : variables
-  if (text.length > MAX_IMPORT_BYTES) throw new Error('Import up to 8 MiB of text.')
-  // Large imports rely on the bitset verifier. Bound direct pairwise checks
-  // separately for graphs too large to index in memory.
-  const maxVertices = count <= 300_000_000 && d <= 10 ? 150_000 : 10_000
+  // A paste can contain multibyte comments or whitespace. ASCII models
+  // already have their exact UTF-8 byte length, so avoid copying them.
+  if (
+    text.length > MAX_IMPORT_BYTES ||
+    (text.length > MAX_IMPORT_BYTES / 3 &&
+      /[\u0080-\uffff]/.test(text) &&
+      new Blob([text]).size > MAX_IMPORT_BYTES)
+  ) {
+    throw new Error('Import up to 8 MiB of text.')
+  }
+  const maxVertices = maxImportVertices(n, d)
   const vertices: Vertex[] = []
   const selected = new Set<number>()
   const assigned = new Set<number>()
@@ -193,6 +205,8 @@ export function parseWitness(
   }
 
   let model = false
+  let hasStatus = false
+  let terminated = false
   for (const match of text.matchAll(/[^\r\n]+/g)) {
     const line = match[0].trim()
     if (!line || /^(?:c\b|#)/.test(line)) continue
@@ -204,7 +218,13 @@ export function parseWitness(
     if (status || marked) {
       if (!model && vertices.length) throw new Error('Use either coordinates or a SAT model.')
       model = true
-      if (status) continue
+      if (status) {
+        if (hasStatus) throw new Error('Import one SAT result at a time.')
+        hasStatus = true
+        continue
+      }
+      // Some solvers terminate every marked line, others only the final line.
+      terminated = false
     }
     if (!model) {
       add(parseCoordinates(line, d))
@@ -213,12 +233,17 @@ export function parseWitness(
 
     const literals = (marked ? line.slice(1) : line).matchAll(/\S+/g)
     for (const [token] of literals) {
+      if (terminated) throw new Error('Unexpected data after the SAT terminator 0.')
       const literal = Number(token)
       const id = Math.abs(literal)
       if (!/^-?\d+$/.test(token) || !Number.isSafeInteger(id) || id > maxVariable) {
         throw new Error(`Invalid SAT literal “${token.slice(0, 24)}”.`)
       }
-      if (id === 0 || id > count) continue
+      if (id === 0) {
+        terminated = true
+        continue
+      }
+      if (id > count) continue
       if (assigned.has(id)) throw new Error(`The model assigns vertex ${id} twice.`)
       assigned.add(id)
       if (literal > 0) add(vertexFromId(id, n, d))

@@ -27,7 +27,9 @@ Graph opens first for every power from two onward. At power two, each numbered s
 
 Packing shows a cross section of the actual boxes, including those that start elsewhere. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
 
-In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. The counts cover the whole set, but they lose information about the remaining coordinates. Every edit checks the full words.
+The inspector checks a word against the entire set. Within the visible cube, an underline in the layer table marks a conflicting pair. Use the arrow keys to move across Graph, Packing and Pair counts. Each wraps at the edges.
+
+In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. Counts cover the whole set and omit the other coordinates. The bottom-left cell has both coordinates equal to zero.
 
 Cube and Torus show up to three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices. Torus shows periodicity. Its projection can place unrelated vertices close together.
 
@@ -51,11 +53,13 @@ The DIMACS export numbers vertices from 1 in lexicographic order. For a tuple $(
 
 Load a DIMACS solver model using lines starting with `v`. Verify checks the selected vertices against the graph, target and pins. The general construction importer checks independence without a target. Both ignore auxiliary assignments when extracting vertices. Plain coordinate and model imports are limited to 8 MiB and 150,000 selected vertices, or 10,000 when the graph has over 300 million vertices.
 
-The local solver first checks available witnesses. For graphs of up to 512 vertices it can also run a bounded search. A timeout or an exhausted budget is **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
+Saved JSON witnesses and proofs have a 12 MiB file limit. The vertex limits also apply to JSON witnesses and pins. A saved file includes the graph, target and pins, so opening it restores the problem it certifies.
+
+The solver checks available witnesses and simple bounds before searching. It can settle a problem from the pins alone even on large graphs. Branching is limited to 512 vertices and 20,000 nodes. The same limits apply when replaying search trees. An exhausted search budget gives **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
 
 ## Development
 
-React and TypeScript manage the interface. The [graph and packing views](src/scene) use SVG and keyboard-accessible HTML controls. Canvas handles the interactive three-dimensional views. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle large construction checks, witness parsing and local SAT searches.
+React and TypeScript manage the interface. The [graph and packing views](src/scene) use SVG and keyboard-accessible HTML controls. Canvas handles the interactive three-dimensional views. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle catalog loading, witness checks, SAT searches and DIMACS generation. Cancelling a task terminates its worker.
 
 ```sh
 npm run lint

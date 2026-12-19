@@ -114,7 +114,7 @@ export const catalog: Construction[] = [
   construction(5, 4, 25, 'Product of two squares', 'survey', product(square(5), square(5)), true),
   ...firstPowers(7),
   construction(7, 3, 33, 'Cyclic layers', 'oktiabrev', cube, true),
-  construction(7, 4, 108, 'Tabu search', 'oktiabrev'),
+  construction(7, 4, 108, 'Fixed-cardinality annealing', 'oktiabrev'),
   sevenFifth,
   construction(7, 6, 1120, 'Sixth power', 'itty'),
   construction(7, 7, 3670, 'Product of 367 and 10', 'polak'),
@@ -144,13 +144,13 @@ export async function loadVertices(
   const response = await fetch(`${base}constructions/${c.id}.txt`)
   if (!response.ok) throw new Error(`Could not load construction ${c.id}.`)
 
-  const lines = (await response.text()).trim().split(/\r?\n/)
+  const lines = (await response.text()).trim().split(/\r?\n/, c.size + 1)
   if (lines.length !== c.size) throw new Error(`Expected ${c.size} rows for construction ${c.id}.`)
   return lines.map((line) => {
-    const row = line.trim().split(/\s+/).map(Number)
-    if (row.length !== c.d || row.some((x) => !Number.isInteger(x) || x < 0 || x >= c.n)) {
+    const tokens = line.trim().split(/\s+/, c.d + 1)
+    if (tokens.length !== c.d || tokens.some((x) => !/^\d+$/.test(x) || Number(x) >= c.n)) {
       throw new Error(`Invalid coordinates in construction ${c.id}.`)
     }
-    return row
+    return tokens.map(Number)
   })
 }

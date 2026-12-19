@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { encode, estimate, formatVertices, parseWitness, vertexFromId, vertexId } from './encoding'
+import {
+  encode,
+  estimate,
+  formatVertices,
+  MAX_IMPORT_BYTES,
+  maxImportVertices,
+  parseWitness,
+  vertexFromId,
+  vertexId,
+} from './encoding'
 
 function readClauses(cnf: string) {
   return cnf
@@ -104,7 +113,26 @@ describe('witness import', () => {
     const model = 'c example\ns SATISFIABLE\nv 1 -2 3\nv -4 -5 -6 7 0'
     expect(parseWitness(model, 5, 1, 2, [[2]])).toEqual([[0], [2]])
     expect(parseWitness('SAT\n1 -2 3 -4 -5 6 0', 5, 1)).toEqual([[0], [2]])
+    expect(parseWitness('v 1 -2 0\nv 3 -4 -5 0', 5, 1)).toEqual([[0], [2]])
+    expect(parseWitness('SAT\n1 -2\n3 -4 -5 0', 5, 1)).toEqual([[0], [2]])
     expect(parseWitness('v -1 -2 -3 0', 3, 1, 0)).toEqual([])
+  })
+
+  it('never merges trailing literals or multiple solver results into one witness', () => {
+    expect(() => parseWitness('v 1 0 3 0', 5, 1)).toThrow(/terminator/)
+    expect(() => parseWitness('SAT\n1 0\n3 0', 5, 1)).toThrow(/terminator/)
+    expect(() => parseWitness('s SATISFIABLE\nv 1 0\ns SATISFIABLE\nv 3 0', 5, 1)).toThrow(
+      /one SAT result/,
+    )
+  })
+
+  it('applies byte and row limits to imported text', () => {
+    expect(maxImportVertices(7, 10)).toBe(150_000)
+    expect(maxImportVertices(9, 10)).toBe(10_000)
+    const comment = '#' + 'λ'.repeat(MAX_IMPORT_BYTES / 2)
+    expect(() => parseWitness(comment + '\n0 0', 5, 2)).toThrow(/8 MiB/)
+    const oversized = Array.from({ length: 10_001 }, (_, i) => vertexFromId(i + 1, 9, 10))
+    expect(() => parseWitness(formatVertices(oversized), 9, 10)).toThrow(/10,000/)
   })
 
   it('rejects invalid witnesses even if a solver claims SAT', () => {

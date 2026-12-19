@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Activity, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { verifiedVertices } from './data/verified'
 import { catalog, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
 import type { Graph } from './components/Controls'
-import { Modal } from './components/common'
+import { Modal, cycles, powers } from './components/common'
 import Verify from './components/Verify'
 import ImportSet from './components/ImportSet'
 import { Bounds, Constructions } from './components/Library'
@@ -17,10 +17,15 @@ const tabs = {
   sat: 'Verify',
 } as const
 type Tab = keyof typeof tabs
-const graphId = new URLSearchParams(location.search).get('graph')
-const requested = catalog.find((c) => c.id === graphId)
 const initial = catalog.find((c) => c.id === '7-3')!
 const initialGraph: Graph = { n: initial.n, d: initial.d, vertices: initial.vertices! }
+function routeGraph() {
+  const id = new URLSearchParams(location.search).get('graph')
+  if (!id) return null
+  const [n, d] = id.split('-').map(Number)
+  return cycles.includes(n) && powers.includes(d) && id === n + '-' + d ? id : null
+}
+
 const currentTab = (): Tab => {
   const hash = location.hash.slice(1)
   return Object.hasOwn(tabs, hash) ? (hash as Tab) : 'explorer'
@@ -48,8 +53,13 @@ function ThemeToggle() {
 
 export default function App() {
   const [tab, setTab] = useState(currentTab)
+  // Restore a layer or pair selection on return without constructing an
+  // expensive hidden explorer for a direct link to the checker.
+  const [visitedExplorer, setVisitedExplorer] = useState(() => currentTab() === 'explorer')
   const [importing, setImporting] = useState(false)
-  const [graph, setGraph] = useState<Graph | null>(requested ? null : initialGraph)
+  const [requested, restore] = useState(() => ({ id: routeGraph() }))
+  const activeId = useRef(requested.id)
+  const [graph, setGraph] = useState<Graph | null>(requested.id ? null : initialGraph)
   const [revision, bump] = useState(0)
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState('')
@@ -78,13 +88,9 @@ export default function App() {
     setFailure('')
     setImporting(false)
     const url = new URL(location.href)
-    if (
-      next.custom ||
-      (next.n === 7 && next.d === 3) ||
-      !catalog.some((c) => c.n === next.n && c.d === next.d)
-    )
-      url.searchParams.delete('graph')
-    else url.searchParams.set('graph', next.n + '-' + next.d)
+    activeId.current = next.custom || (next.n === 7 && next.d === 3) ? null : next.n + '-' + next.d
+    if (activeId.current) url.searchParams.set('graph', activeId.current)
+    else url.searchParams.delete('graph')
     history.replaceState(null, '', url)
     if (currentTab() !== 'explorer') location.hash = 'explorer'
     else if (next.custom) requestAnimationFrame(() => window.scrollTo(0, 0))
@@ -97,6 +103,7 @@ export default function App() {
       const entry = catalog.find((c) => c.n === n && c.d === d)
       const button = document.activeElement
       const focusLabel = button?.closest('.params') ? button.getAttribute('aria-label') : null
+      setFailure('')
       setLoading(true)
       try {
         const vertices = entry ? await verifiedVertices(entry, control.signal) : []
@@ -118,10 +125,12 @@ export default function App() {
   useEffect(() => {
     // A deep link can target any tab. Resolve its construction before mounting
     // the form so that its initial target comes from the requested graph.
-    if (!requested) return
-    const { n, d } = requested
+    if (!requested.id) return
+    const [n, d] = requested.id.split('-').map(Number)
+    const entry = catalog.find((c) => c.id === requested.id)
     const controller = new AbortController()
-    verifiedVertices(requested, controller.signal)
+    const vertices = entry ? verifiedVertices(entry, controller.signal) : Promise.resolve([])
+    vertices
       .then((vertices) => {
         if (!controller.signal.aborted) setGraph({ n, d, vertices })
       })
@@ -131,18 +140,31 @@ export default function App() {
         setGraph({ n, d, vertices: [], custom: true })
       })
     return () => controller.abort()
-  }, [])
+  }, [requested])
   useEffect(() => {
     const change = () => {
       pending.current?.abort()
       setLoading(false)
-      setTab(currentTab())
+      const nextTab = currentTab()
+      setTab(nextTab)
       setImporting(false)
+      const id = routeGraph()
+      if (nextTab === 'explorer' || id !== activeId.current)
+        setVisitedExplorer(nextTab === 'explorer')
+      if (id !== activeId.current) {
+        activeId.current = id
+        setFailure('')
+        setGraph(id ? null : initialGraph)
+        restore({ id })
+        bump((x) => x + 1)
+      }
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
+    window.addEventListener('popstate', change)
     return () => {
       window.removeEventListener('hashchange', change)
+      window.removeEventListener('popstate', change)
       pending.current?.abort()
     }
   }, [])
@@ -152,12 +174,20 @@ export default function App() {
 
   const edit = (vertices: Vertex[]) => {
     if (!graph) return
+    pending.current?.abort()
+    setLoading(false)
+    activeId.current = null
     const url = new URL(location.href)
     url.searchParams.delete('graph')
     history.replaceState(null, '', url)
     setGraph({ ...graph, vertices, custom: true })
   }
-  const onImport = () => setImporting(true)
+  const onImport = () => {
+    pending.current?.abort()
+    setLoading(false)
+    setFailure('')
+    setImporting(true)
+  }
   const onOpen = (n: number, d: number, vertices: Vertex[]) =>
     open({ n, d, vertices, custom: true })
 
@@ -187,15 +217,18 @@ export default function App() {
           <ThemeToggle />
         </div>
       </header>
-      {graph && tab === 'explorer' && (
-        <Explorer
-          key={revision}
-          {...graph}
-          load={load}
-          onImport={onImport}
-          onBounds={() => (location.hash = 'bounds')}
-          onEdit={edit}
-        />
+      {graph && visitedExplorer && (
+        <Activity mode={tab === 'explorer' ? 'visible' : 'hidden'}>
+          <Explorer
+            key={revision}
+            active={tab === 'explorer'}
+            {...graph}
+            load={load}
+            onImport={onImport}
+            onBounds={() => (location.hash = 'bounds')}
+            onEdit={edit}
+          />
+        </Activity>
       )}
       {graph && tab === 'constructions' && <Constructions load={load} onImport={onImport} />}
       {graph && tab === 'bounds' && <Bounds graph={graph} load={load} />}

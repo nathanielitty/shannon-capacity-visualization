@@ -1,0 +1,133 @@
+import { readFile } from 'node:fs/promises'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { CheckRequest, CheckResponse } from './solver.worker'
+
+const worker = {
+  onmessage: undefined as ((event: MessageEvent<CheckRequest>) => Promise<void>) | undefined,
+  postMessage: vi.fn<(response: CheckResponse) => void>(),
+}
+const fetchCatalog = vi.fn<typeof fetch>()
+const problem = { n: 7, d: 4, k: 108 }
+const catalogBase = 'https://example.org/atlas/'
+
+beforeAll(async () => {
+  vi.stubGlobal('self', worker)
+  vi.stubGlobal('fetch', fetchCatalog)
+  await import('./solver.worker')
+})
+afterEach(() => {
+  fetchCatalog.mockReset()
+})
+afterAll(() => vi.unstubAllGlobals())
+
+async function send(request: CheckRequest): Promise<CheckResponse> {
+  worker.postMessage.mockClear()
+  await worker.onmessage!(new MessageEvent('message', { data: request }))
+  expect(worker.postMessage).toHaveBeenCalledOnce()
+  return worker.postMessage.mock.calls[0][0]
+}
+
+function upload(saved: unknown) {
+  const file = new File([JSON.stringify(saved)], 'certificate.json')
+  return send({ problem, catalogBase, file })
+}
+
+describe('decision worker', () => {
+  it('loads catalog data relative to the page and rechecks its vertices', async () => {
+    const data = await readFile('public/constructions/7-4.txt', 'utf8')
+    fetchCatalog.mockResolvedValueOnce(new Response(data))
+    const checked = await send({ problem, catalogBase })
+    expect(fetchCatalog).toHaveBeenCalledWith(catalogBase + 'constructions/7-4.txt')
+    expect(checked).toMatchObject({ problem, result: { status: 'sat', nodes: 0 } })
+    if ('error' in checked || checked.result.status !== 'sat') throw new Error('Expected SAT')
+    expect(checked.result.vertices).toHaveLength(108)
+
+    // Correct row count and syntax are insufficient to certify a witness.
+    fetchCatalog.mockResolvedValueOnce(new Response('0 0 0 0\n'.repeat(108)))
+    expect(await send({ problem, catalogBase })).toHaveProperty('error')
+  })
+
+  it('falls back to a bounded decision when the catalog is offline', async () => {
+    fetchCatalog.mockRejectedValueOnce(new Error('offline'))
+    const checked = await send({ problem: { ...problem, k: 1 }, catalogBase })
+    expect(checked).toMatchObject({ result: { status: 'sat', vertices: [[0, 0, 0, 0]] } })
+    fetchCatalog.mockResolvedValueOnce(new Response('', { status: 404 }))
+    expect(await send({ problem, catalogBase })).toMatchObject({ result: { status: 'unknown' } })
+  })
+
+  it('never substitutes catalog data for candidates or pins', async () => {
+    const small = { ...problem, k: 1 }
+    expect(await send({ problem: small, candidate: [[7, 0, 0, 0]], catalogBase })).toHaveProperty(
+      'error',
+    )
+    const pinned = [[2, 1, 4, 3]]
+    expect(await send({ problem: { ...small, pinned }, catalogBase })).toMatchObject({
+      result: { status: 'sat', vertices: pinned },
+    })
+    expect(fetchCatalog).not.toHaveBeenCalled()
+  })
+
+  it('checks the actual saved problem and drops unrelated metadata', async () => {
+    const saved = { n: 5, d: 1, k: 2, pinned: [[2]] }
+    const result = { status: 'sat', nodes: 0, vertices: [[0], [2]] }
+    expect(
+      await upload({ problem: { ...saved, catalogBase }, result: { ...result, note: 'extra' } }),
+    ).toEqual({ problem: saved, result })
+    expect(await upload({ problem: { ...saved, pinned: [[1]] }, result })).toHaveProperty('error')
+    expect(
+      await upload({ problem: saved, result: { status: 'unknown', nodes: 0 } }),
+    ).toHaveProperty('error')
+    expect(
+      await upload({
+        problem: saved,
+        result: { status: 'unsat', nodes: 0, proof: { kind: 'slices', bounds: [1, 1] } },
+      }),
+    ).toHaveProperty('error')
+    expect(fetchCatalog).not.toHaveBeenCalled()
+  })
+
+  it('round-trips all three proof formats without fetching external data', async () => {
+    const cases = [
+      { n: 5, d: 2, k: 6 },
+      {
+        n: 7,
+        d: 4,
+        k: 1,
+        pinned: [
+          [0, 0, 0, 0],
+          [6, 6, 6, 6],
+        ],
+      },
+      {
+        n: 5,
+        d: 2,
+        k: 5,
+        pinned: [
+          [0, 0],
+          [2, 0],
+        ],
+      },
+    ]
+    for (const problem of cases) {
+      const checked = await send({ problem })
+      expect(checked).toMatchObject({ result: { status: 'unsat' } })
+      expect(await upload(checked)).toEqual(checked)
+    }
+    expect(fetchCatalog).not.toHaveBeenCalled()
+  })
+
+  it('bounds JSON witnesses and pins before checking independence', async () => {
+    const large = { n: 15, d: 10, k: 1 }
+    const vertices = Array(10_001).fill(Array(10).fill(0))
+    const result = { status: 'sat', nodes: 0, vertices }
+    expect(await upload({ problem: large, result })).toMatchObject({
+      error: expect.stringContaining('10,000'),
+    })
+    expect(
+      await upload({
+        problem: { ...large, pinned: vertices },
+        result: { ...result, vertices: [] },
+      }),
+    ).toMatchObject({ error: expect.stringContaining('10,000') })
+  })
+})

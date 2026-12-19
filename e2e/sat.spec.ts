@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('checks a catalog witness and opens that construction in Explorer', async ({ page }) => {
-  await page.getByLabel('Cycle length').selectOption('9')
+  await page.getByRole('combobox', { name: 'Cycle length', exact: true }).selectOption('9')
   await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('2')
   await expect(page.getByLabel('Target k')).toHaveValue('18')
   await page.getByRole('button', { name: 'Check target' }).click()
@@ -76,7 +76,7 @@ test('does not label a bounded, unfinished search UNSAT', async ({ page }) => {
 test('exports the five-cycle CNF and validates imported models against its edges', async ({
   page,
 }) => {
-  await page.getByLabel('Cycle length').selectOption('5')
+  await page.getByRole('combobox', { name: 'Cycle length', exact: true }).selectOption('5')
   await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('1')
   await expect(page.getByLabel('Target k')).toHaveValue('2')
   const cnf = await download(page, 'Download DIMACS CNF')

@@ -1,11 +1,18 @@
-import { adjacent } from '../math/cycles'
+import { adjacent, verify } from '../math/cycles'
 import { vertexFromId, vertexId } from './encoding'
-import { MAX_SEARCH_VERTICES, validProblem, type Problem, type Result, type Step } from './proof'
+import {
+  MAX_SEARCH_NODES,
+  MAX_SEARCH_VERTICES,
+  validProblem,
+  type Problem,
+  type Result,
+  type Step,
+} from './proof'
 
 export { MAX_SEARCH_VERTICES, type Problem, type Result } from './proof'
 
 /** Exact decision search. The budget limits visited nodes, never the certainty of a claim. */
-export function solve(problem: Problem, budget = 20_000): Result {
+export function solve(problem: Problem, budget = MAX_SEARCH_NODES): Result {
   if (!validProblem(problem)) {
     return {
       status: 'unknown',
@@ -24,6 +31,20 @@ export function solve(problem: Problem, budget = 20_000): Result {
     return { status: 'sat', vertices: k ? [Array(d).fill(0)] : [], nodes: 0 }
   }
 
+  // Checking the pins needs no search or graph-sized adjacency matrix. Their
+  // conflict or witness can decide even a power too large for branching.
+  if (pinned.length) {
+    const check = verify(pinned, n, d)
+    if (check.conflict) {
+      const [i, j] = check.conflict
+      const edge: [number, number] = [vertexId(pinned[i], n), vertexId(pinned[j], n)]
+      return { status: 'unsat', proof: { kind: 'conflict', edge }, nodes: 0 }
+    }
+    if (!check.valid)
+      return { status: 'unknown', reason: 'Check the pinned coordinates.', nodes: 0 }
+    if (pinned.length >= k) return { status: 'sat', vertices: pinned, nodes: 0 }
+  }
+
   if (size > MAX_SEARCH_VERTICES) {
     return {
       status: 'unknown',
@@ -31,16 +52,6 @@ export function solve(problem: Problem, budget = 20_000): Result {
       nodes: 0,
     }
   }
-
-  for (let i = 0; i < pinned.length; i++) {
-    for (let j = 0; j < i; j++) {
-      if (adjacent(pinned[i], pinned[j], n)) {
-        const edge: [number, number] = [vertexId(pinned[i], n), vertexId(pinned[j], n)]
-        return { status: 'unsat', proof: { kind: 'conflict', edge }, nodes: 0 }
-      }
-    }
-  }
-  if (pinned.length >= k) return { status: 'sat', vertices: pinned, nodes: 0 }
 
   const ids = Array.from({ length: size }, (_, i) => i + 1)
   const words = ids.map((id) => vertexFromId(id, n, d))
@@ -59,7 +70,11 @@ export function solve(problem: Problem, budget = 20_000): Result {
   const steps: Step[] = []
   let nodes = 0
   // Limit both search time and certificate size as the graph grows.
-  const limit = Math.min(Math.floor(budget), 20_000, Math.floor(120_000_000 / (size * size)))
+  const limit = Math.min(
+    Math.floor(budget),
+    MAX_SEARCH_NODES,
+    Math.floor(120_000_000 / (size * size)),
+  )
 
   function visit(candidates: number[]): Result['status'] {
     if (!(nodes < limit)) return 'unknown'

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
@@ -9,10 +9,12 @@ import {
   FileUp,
   X,
 } from 'lucide-react'
-import { Power } from './common'
+import type { ExportResult } from '../sat/export.worker'
+import { useWorkerTask } from './useWorkerTask'
+import { cycles, powers, Power } from './common'
 import type { Vertex } from '../math/cycles'
-import { catalog, loadVertices } from '../data/catalog'
-import { downloadText, encode, estimate, vertexFromId } from '../sat/encoding'
+import { catalog } from '../data/catalog'
+import { downloadText, estimate, vertexFromId } from '../sat/encoding'
 import { MAX_SEARCH_VERTICES, type Problem, type Result } from '../sat/proof'
 import type { CheckedResult, CheckRequest, CheckResponse } from '../sat/solver.worker'
 import '../sat.css'
@@ -24,8 +26,6 @@ interface VerifyProps {
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
 }
 
-const cycles = [5, 7, 9, 11, 13, 15]
-const powers = Array.from({ length: 10 }, (_, i) => i + 1)
 const count = (x: number) =>
   Number.isSafeInteger(x) ? x.toLocaleString('en-US') : `≈${x.toExponential(3)}`
 
@@ -147,11 +147,10 @@ export default function Verify(props: VerifyProps) {
   const [target, setTarget] = useState(String(props.vertices.length || 1))
   const [pinned, setPinned] = useState<Vertex[]>([])
   const [result, setResult] = useState<Result>()
-  const [busy, setBusy] = useState(false)
+  const { task, run, cancel } = useWorkerTask()
+  const busy = task !== null
   const [error, setError] = useState('')
   const upload = useRef<HTMLInputElement>(null)
-  const active = useRef<Worker | null>(null)
-  useEffect(() => () => active.current?.terminate(), [])
 
   const k = Number(target)
   const valid = Number.isSafeInteger(k) && k > 0
@@ -181,26 +180,25 @@ export default function Verify(props: VerifyProps) {
     reset()
   }
 
-  async function run(file?: File) {
+  function check(file?: File) {
     reset()
-    setBusy(true)
-    function finish() {
-      active.current?.terminate()
-      active.current = null
-      setBusy(false)
+    const request: CheckRequest = { problem, file }
+    if (
+      !file &&
+      sameGraph &&
+      props.vertices.length >= k &&
+      (!pinned.length || pinned === props.vertices)
+    ) {
+      request.candidate = props.vertices
+    } else if (!file && !pinned.length) {
+      request.catalogBase = new URL(import.meta.env.BASE_URL, document.baseURI).href
     }
-    function failed() {
-      finish()
-      setError('The local checker could not finish. Try a smaller graph or a different file.')
-    }
-    try {
-      const worker = new Worker(new URL('../sat/solver.worker.ts', import.meta.url), {
-        type: 'module',
-      })
-      active.current = worker
-      worker.onerror = failed
-      worker.onmessage = ({ data }: MessageEvent<CheckResponse>) => {
-        finish()
+    run<CheckRequest, CheckResponse>({
+      name: 'check',
+      start: () =>
+        new Worker(new URL('../sat/solver.worker.ts', import.meta.url), { type: 'module' }),
+      request,
+      complete(data) {
         if ('error' in data) return setError(data.error)
         if (file) {
           setN(data.problem.n)
@@ -209,27 +207,24 @@ export default function Verify(props: VerifyProps) {
           setPinned(data.problem.pinned ?? [])
         }
         setResult(data.result)
-      }
+      },
+      failed: () => setError('The checker stopped before reaching a result.'),
+    })
+  }
 
-      const request: CheckRequest = { problem, file }
-      if (
-        !file &&
-        sameGraph &&
-        props.vertices.length >= k &&
-        (!pinned.length || pinned === props.vertices)
-      ) {
-        request.candidate = props.vertices
-      } else if (!file && !pinned.length) {
-        const known = catalog.find((c) => c.n === n && c.d === d && c.size >= k)
-        if (known) {
-          // If the catalog is offline, fall back to a local search.
-          request.candidate = await loadVertices(known).catch(() => undefined)
-        }
-      }
-      if (active.current === worker) worker.postMessage(request)
-    } catch {
-      failed()
-    }
+  function exportCnf() {
+    setError('')
+    run<Problem, ExportResult>({
+      name: 'export',
+      start: () =>
+        new Worker(new URL('../sat/export.worker.ts', import.meta.url), { type: 'module' }),
+      request: problem,
+      complete(data) {
+        if ('error' in data) return setError(data.error)
+        downloadText(`c${n}-${d}-k${k}.cnf`, data.cnf)
+      },
+      failed: () => setError('Could not create the DIMACS file.'),
+    })
   }
 
   return (
@@ -241,7 +236,7 @@ export default function Verify(props: VerifyProps) {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              if (valid && !busy) void run()
+              if (valid && !busy) check()
             }}
           >
             <h2 className="sat-query">
@@ -310,11 +305,11 @@ export default function Verify(props: VerifyProps) {
                 ? `Keep ${count(pinned.length)} pins from the file`
                 : sameGraph && props.vertices.length
                   ? `Pin all ${count(props.vertices.length)} vertices from Explorer`
-                  : 'Open a set on this graph in Explorer to pin it'}
+                  : 'No Explorer vertices to pin for this graph'}
             </label>
             <div className="sat-actions">
               <button className="btn primary" disabled={!valid || busy} type="submit">
-                {busy ? 'Checking…' : 'Check target'}
+                {task === 'check' ? 'Checking…' : 'Check target'}
               </button>
               <button
                 type="button"
@@ -325,13 +320,18 @@ export default function Verify(props: VerifyProps) {
               >
                 <FileUp /> Load result
               </button>
+              {task === 'check' && (
+                <button type="button" className="link-btn" onClick={cancel}>
+                  Cancel
+                </button>
+              )}
               <input
                 ref={upload}
                 hidden
                 type="file"
                 onChange={(event) => {
                   const file = event.target.files?.[0]
-                  if (file) void run(file)
+                  if (file) check(file)
                   event.target.value = ''
                 }}
               />
@@ -383,13 +383,14 @@ export default function Verify(props: VerifyProps) {
               {k > stats.vertices && (
                 <p>The target exceeds the graph order. The formula contains an empty clause.</p>
               )}
-              <button
-                className="btn"
-                disabled={!stats.allowed || busy}
-                onClick={() => downloadText(`c${n}-${d}-k${k}.cnf`, encode(n, d, k, pinned).cnf)}
-              >
-                <Download /> Download DIMACS CNF
+              <button className="btn" disabled={!stats.allowed || busy} onClick={exportCnf}>
+                <Download /> {task === 'export' ? 'Preparing CNF…' : 'Download DIMACS CNF'}
               </button>
+              {task === 'export' && (
+                <button type="button" className="link-btn cancel-export" onClick={cancel}>
+                  Cancel
+                </button>
+              )}
               {stats.reason && <p className="sat-limit">{stats.reason}</p>}
             </>
           ) : (

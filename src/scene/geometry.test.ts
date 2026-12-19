@@ -29,6 +29,24 @@ describe('cycle embeddings', () => {
     const last = 15 ** 10 - 1
     expect(indexOf(digits(last, 15, 10), 15)).toBe(last)
   })
+  it('distinguishes identical prefixes in neighboring high-dimensional slices', () => {
+    const slice = [0, 6, 0, 6, 0, 6, 0]
+    const set = [
+      [0, 0, 0, ...slice],
+      [2, 2, 2, ...slice],
+      [4, 4, 4, ...slice.slice(0, -1), 1],
+    ]
+    const scene = makeScene(7, 3, slice, set, 'Lattice')
+    expect(scene.nodes.filter((v) => v.selected).map((v) => v.tuple)).toEqual(set.slice(0, 2))
+    expect(scene.nodes[0].tuple).toEqual(set[0])
+  })
+  it.each([2, 3])('matches the graph axes in a front-facing %dD lattice', (dim) => {
+    const scene = makeScene(7, dim, [], [], 'Lattice')
+    const project = rotation('Lattice', { ...initialCamera('Lattice'), azimuth: 0, tilt: 0 }, dim)
+    const [x, y] = project(scene.nodes[0].point)
+    expect(project(scene.nodes[7 ** (dim - 1)].point)[0]).toBeGreaterThan(x)
+    expect(project(scene.nodes[7 ** (dim - 2)].point)[1]).toBeLessThan(y)
+  })
   it('preserves lengths while rotating the lattice', () => {
     const turn = rotation('Lattice', initialCamera('Lattice'), 3)
     expect(Math.hypot(...turn([1, 2, 3]))).toBeCloseTo(Math.sqrt(14))

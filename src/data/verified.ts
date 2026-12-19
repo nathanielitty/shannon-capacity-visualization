@@ -4,8 +4,11 @@ import { verify, type Vertex } from '../math/cycles'
 
 // Keep the initial view synchronous. Parse and verify large sets off the UI thread.
 export function verifiedVertices(c: Construction, signal: AbortSignal): Promise<Vertex[]> {
-  if (c.vertices && c.vertices.length === c.size && verify(c.vertices, c.n, c.d).valid) {
-    return Promise.resolve(c.vertices)
+  if (signal.aborted) return Promise.reject(signal.reason)
+  if (c.vertices) {
+    return c.vertices.length === c.size && verify(c.vertices, c.n, c.d).valid
+      ? Promise.resolve(c.vertices)
+      : Promise.reject(new Error('The embedded construction failed verification.'))
   }
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./catalog.worker.ts', import.meta.url), { type: 'module' })
@@ -20,13 +23,25 @@ export function verifiedVertices(c: Construction, signal: AbortSignal): Promise<
     }
     worker.onerror = (event) => {
       finish()
-      reject(event.error)
+      reject(event.error ?? new Error('The construction checker failed to start.'))
+    }
+    worker.onmessageerror = () => {
+      finish()
+      reject(new Error('Could not read the checked construction.'))
     }
     worker.onmessage = ({ data }: MessageEvent<Loaded>) => {
       finish()
       if ('error' in data) reject(new Error(data.error))
       else resolve(data.vertices)
     }
-    worker.postMessage({ id: c.id, base: new URL(import.meta.env.BASE_URL, document.baseURI).href })
+    try {
+      worker.postMessage({
+        id: c.id,
+        base: new URL(import.meta.env.BASE_URL, document.baseURI).href,
+      })
+    } catch (error) {
+      finish()
+      reject(error)
+    }
   })
 }

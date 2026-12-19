@@ -136,6 +136,10 @@
 .layer-choice .pair-values {
   font-size: 12.5px;
   text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--muted);
 }
 .word-count {
@@ -147,6 +151,17 @@
   aspect-ratio: 1;
   fill: currentColor;
   color: var(--ink);
+}
+.pair-values .touching {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.layer-choice circle.touching {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
 }
 .layer-guide {
   stroke: var(--muted);
@@ -250,10 +265,18 @@
 .figure-line {
   color: var(--muted);
   border-top: 1px solid var(--line);
-  padding: 12px 0;
+  padding: 8px 0;
   justify-content: space-between;
   font-size: 14px;
   gap: 16px;
+}
+.figure-line .edge-toggle {
+  font-size: inherit;
+  color: var(--muted);
+}
+.figure-line .edge-toggle i {
+  height: 14px;
+  width: 14px;
 }
 .paper-reference {
   gap: 20px;
@@ -282,8 +305,11 @@
   border: 1px solid var(--text);
   background: var(--bg);
 }
-.expanded .paper-network {
-  width: min(100%, 100dvh - 148px);
+.expanded .paper-figure .paper-network {
+  width: min(100%, max(320px, 100dvh - 148px));
+}
+.expanded .coordinates ~ .paper-figure .paper-network {
+  width: min(100%, max(320px, 100dvh - 198px));
 }
 @container (max-width:720px) {
   .dense .paper-vertices button {
@@ -427,6 +453,12 @@
   }
 }
 @media (max-width: 370px) {
+  .figure-line .legend {
+    gap: 10px;
+  }
+  .figure-line .legend > span + span {
+    display: none;
+  }
   .paper-reference {
     gap: 8px;
   }

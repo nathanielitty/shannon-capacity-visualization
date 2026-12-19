@@ -1,17 +1,11 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { vertexLabel } from '../components/Controls'
 import { Power } from '../components/common'
-import type { Vertex } from '../math/cycles'
+import { adjacent, type Vertex } from '../math/cycles'
 import { sectionAt } from './packing'
 import { indexOf } from './geometry'
+import { moveOnGrid } from './gridNavigation'
 import { paperEdges } from './paperEdges'
 import './paperGraph.css'
 
@@ -24,34 +18,20 @@ interface Props {
   changeSlice: (id: number) => void
   openExample: () => void
   showEdges: boolean
+  toggleEdges: () => void
 }
 
 // The paper uses mathematical axes. Both diagrams place 00 at bottom left.
 // IDs within this figure are y*n+x, distinct from the SAT numbering.
 const cellId = ([x, y]: Vertex, n: number) => y * n + x
 
-function move(e: KeyboardEvent<HTMLButtonElement>, id: number, n: number) {
-  const delta: Record<string, number[]> = {
-    ArrowUp: [0, 1],
-    ArrowDown: [0, -1],
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-  }
-  const step = delta[e.key]
-  if (!step) return
-  e.preventDefault()
-  const x = ((id % n) + step[0] + n) % n
-  const y = (Math.floor(id / n) + step[1] + n) % n
-  const target = e.currentTarget.parentElement?.children[y * n + x] as HTMLButtonElement | undefined
-  target?.focus()
-}
-
 function WordLayers({
   n,
   groups,
   fixed,
   changeSlice,
-}: Pick<Props, 'n' | 'groups' | 'fixed' | 'changeSlice'>) {
+  selected,
+}: Pick<Props, 'n' | 'groups' | 'fixed' | 'changeSlice' | 'selected'>) {
   const layerList = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const list = layerList.current
@@ -87,6 +67,7 @@ function WordLayers({
       <div role="group" aria-label="Word layers" ref={layerList}>
         {Array.from({ length: n }, (_, i) => {
           const row = groups.get(indexOf([i, ...fixed.slice(1)], n)) ?? []
+          const touches = row.map((word) => selected && adjacent(word, selected, n))
           const pairs = row.map(([x, y]) => (n < 10 ? '' + x + y : '(' + x + ',' + y + ')'))
           return (
             <button
@@ -96,19 +77,33 @@ function WordLayers({
                 'Layer ' + i + ', ' + row.length + (row.length === 1 ? ' word' : ' words')
               }
               title={pairs.join(' ')}
+              aria-description={
+                touches.some(Boolean) ? 'Contains a neighbor of the inspected vertex' : undefined
+              }
               onClick={() => changeSlice(i)}
             >
               <span>{i}</span>
               <svg viewBox={`0 0 ${n} ${n}`} aria-hidden="true">
                 <path d={guides} className="layer-guide" />
-                {row.map(([x, y]) => (
-                  <circle key={y * n + x} cx={x + 0.5} cy={n - y - 0.5} r=".42" />
+                {row.map(([x, y], j) => (
+                  <circle
+                    className={touches[j] ? 'touching' : undefined}
+                    key={y * n + x}
+                    cx={x + 0.5}
+                    cy={n - y - 0.5}
+                    r=".42"
+                  />
                 ))}
               </svg>
               <span className="pair-values">
-                {n <= 9 || pairs.length <= 2
-                  ? pairs.join(' ') || '—'
-                  : pairs.slice(0, 2).join(' ') + ' …'}
+                {pairs.length
+                  ? pairs.map((pair, j) => (
+                      <span key={pair} className={touches[j] ? 'touching' : undefined}>
+                        {j > 0 && ' '}
+                        {pair}
+                      </span>
+                    ))
+                  : '—'}
               </span>
               <span className="word-count">{row.length}</span>
             </button>
@@ -128,6 +123,7 @@ export default function PaperGraph({
   changeSlice,
   openExample,
   showEdges,
+  toggleEdges,
 }: Props) {
   const words = useMemo(() => groups.get(indexOf(fixed, n)) ?? [], [groups, fixed, n])
   // Only a square has a one-to-one correspondence between the graph
@@ -205,7 +201,7 @@ export default function PaperGraph({
                     setCursor(id)
                     if (e.target.matches(':focus-visible')) setPointer(id)
                   }}
-                  onKeyDown={(e) => move(e, id, n)}
+                  onKeyDown={(e) => moveOnGrid(e, id, n, 'bottom-up')}
                   onClick={() => select(word)}
                 >
                   <span>{label}</span>
@@ -217,6 +213,7 @@ export default function PaperGraph({
         <div className="graph-companion">
           {!packing ? (
             <WordLayers
+              selected={selected}
               groups={groups}
               n={n}
               fixed={fixed}
@@ -301,6 +298,14 @@ export default function PaperGraph({
             Other vertices
           </span>
         </div>
+        <button
+          className="toggle edge-toggle"
+          role="switch"
+          aria-checked={showEdges}
+          onClick={toggleEdges}
+        >
+          Show edges <i />
+        </button>
         {packing && (
           <div className="paper-reference">
             <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">

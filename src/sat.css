@@ -1,8 +1,5 @@
-.sat-page {
-  max-width: 1040px;
-}
-.sat-page > h1 {
-  font-size: clamp(27px, 3vw, 34px);
+.cancel-export {
+  margin-left: 12px;
 }
 .sat-layout h2 {
   font-size: 22px;
@@ -26,11 +23,11 @@
 }
 .sat-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(36px, 7vw, 100px);
-  border-top: 1px solid var(--line);
-  padding-top: 32px;
+  gap: clamp(36px, 8vw, 120px);
+  border-top: 1px solid var(--text);
+  padding-top: 24px;
 }
 
 .sat-layout p {

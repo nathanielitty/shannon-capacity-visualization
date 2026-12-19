@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Grid2x2, List, X } from 'lucide-react'
 import type { Vertex } from '../math/cycles'
 import { type Graph, vertexLabel } from './Controls'
+import { moveOnGrid } from '../scene/gridNavigation'
 import { count, Modal } from './common'
 
 // Discrete steps keep the labels legible, including the middle of the scale.
@@ -21,6 +22,7 @@ export function PairCounts({
     setAxis: (axes: Pair) => void
     choose: (cell: Pair) => void
   }) {
+  const [cursor, setCursor] = useState(0)
   const cells = useMemo(() => {
     const counts = Array<number>(n * n).fill(0)
     for (const v of vertices) counts[n * v[row] + v[col]]++
@@ -56,34 +58,51 @@ export function PairCounts({
       <div className="matrix-scroll">
         <div
           className="matrix"
+          role="group"
+          aria-label={'Pair counts for positions ' + (col + 1) + ' and ' + (row + 1)}
           style={{
             gridTemplateColumns: '20px repeat(' + n + ',1fr)',
-            minWidth: 20 + n * (max >= 100 ? 34 : 25),
+            minWidth: 22 + n * Math.max(26, count(max).length * 9 + 6),
           }}
         >
           <span />
           {labels.map((i) => (
             <span key={i}>{i}</span>
           ))}
-          {labels.map((y) => (
+          {labels.toReversed().map((y) => (
             <div className="matrix-row" key={y}>
               <span>{y}</span>
               {labels.map((x) => {
+                const index = (n - 1 - y) * n + x
                 const value = cells[y * n + x]
                 const strength = max === min ? Number(max > 0) : (value - min) / (max - min)
                 const tone = Math.round(strength * (countColors.length - 1))
                 return (
                   <button
                     key={x}
-                    disabled={!value}
-                    aria-label={'Row ' + y + ', column ' + x + ', ' + value + ' words'}
-                    onClick={() => choose({ row: y, col: x })}
+                    aria-disabled={!value}
+                    tabIndex={index === cursor ? 0 : -1}
+                    onFocus={() => setCursor(index)}
+                    onKeyDown={(event) => moveOnGrid(event, index, n, 'top-down')}
+                    aria-label={
+                      'Row ' +
+                      y +
+                      ', column ' +
+                      x +
+                      ', ' +
+                      count(value) +
+                      (value === 1 ? ' word' : ' words')
+                    }
+                    onClick={() => {
+                      if (value) choose({ row: y, col: x })
+                    }}
+                    title={'x' + (col + 1) + ' = ' + x + ', x' + (row + 1) + ' = ' + y}
                     style={{
                       backgroundColor: countColors[tone],
                       color: tone >= 4 ? 'var(--bg)' : 'var(--text)',
                     }}
                   >
-                    {value}
+                    {count(value)}
                   </button>
                 )
               })}
@@ -125,17 +144,19 @@ export default function VertexList({
   const [axes, setAxes] = useState<Pair>(filter?.axes ?? { row: 1, col: 0 })
   const [cell, setCell] = useState<Pair | null>(filter?.cell ?? null)
   const results = useMemo(() => {
-    const prefix = search
-      .replace(/[()]/g, '')
-      .trim()
-      .split(/[,\s]+/)
-      .join(',')
-    const words = cell
-      ? vertices.filter((v) => v[axes.row] === cell.row && v[axes.col] === cell.col)
-      : vertices
-    return prefix ? words.filter((v) => v.join(',').startsWith(prefix)) : words
-  }, [search, vertices, cell, axes])
-  const pages = Math.ceil(results.length / 30)
+    const input = search.replace(/[()]/g, '').trim()
+    const prefix = input ? input.split(/[,\s]+/).map(Number) : []
+    if (!cell && !input) return vertices
+    if (prefix.length > d || (input && !/^\d+(?:(?:\s*,\s*|\s+)\d+)*$/.test(input))) return []
+    return vertices.filter(
+      (word) =>
+        (!cell || (word[axes.row] === cell.row && word[axes.col] === cell.col)) &&
+        prefix.every((v, i) => word[i] === v),
+    )
+  }, [search, vertices, cell, axes, d])
+  const perPage = 30
+  const pages = Math.ceil(results.length / perPage)
+  const listWidth = d * (n > 10 ? 4 : 3)
   const choose = (next: Pair | null) => {
     setCell(next)
     setMap(false)
@@ -174,7 +195,7 @@ export default function VertexList({
           <input
             className="field search"
             type="search"
-            placeholder="Filter by coordinates"
+            placeholder="Filter by leading coordinates"
             aria-label="Filter by coordinates"
             value={search}
             onChange={(e) => {
@@ -182,14 +203,22 @@ export default function VertexList({
               setPage(0)
             }}
           />
-          <div className="vertex-list">
-            {results.slice(page * 30, page * 30 + 30).map((v) => (
+          <div
+            className="vertex-list"
+            key={page}
+            style={{
+              gridTemplateColumns:
+                'repeat(auto-fill,minmax(min(100%, calc(' + listWidth + 'ch + 24px)),1fr))',
+            }}
+          >
+            {!results.length && <p role="status">No matching vertices</p>}
+            {results.slice(page * perPage, (page + 1) * perPage).map((v) => (
               <button key={v.join()} onClick={() => pick(v)}>
                 {vertexLabel(v)}
               </button>
             ))}
           </div>
-          <div className="list-nav">
+          <div className="list-nav" aria-live="polite">
             <span>
               {count(results.length)} {results.length === 1 ? 'vertex' : 'vertices'}
             </span>
@@ -204,7 +233,7 @@ export default function VertexList({
                   <ChevronLeft />
                 </button>
                 <span>
-                  {page + 1} / {pages}
+                  {count(page + 1)} / {count(pages)}
                 </span>
                 <button
                   className="icon-btn"

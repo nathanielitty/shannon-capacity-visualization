@@ -2,6 +2,9 @@ import { Minus, Plus, X } from 'lucide-react'
 import { Dialog } from '@base-ui/react/dialog'
 import type { ReactNode } from 'react'
 
+export const cycles = [5, 7, 9, 11, 13, 15]
+export const powers = Array.from({ length: 10 }, (_, i) => i + 1)
+
 export const count = (x: number | bigint) => x.toLocaleString('en-US')
 export const decimal = (x: number) => x.toFixed(6)
 

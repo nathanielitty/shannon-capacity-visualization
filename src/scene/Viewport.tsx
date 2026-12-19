@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { initialCamera, type Camera, type Scene } from './geometry'
-import { draw, type Appearance, type ScreenPoint } from './render'
+import { draw, hitTest, type Appearance, type ScreenPoint } from './render'
 
 interface Props {
   scene: Scene
@@ -15,6 +15,30 @@ interface Props {
 }
 
 type Hint = { left: number; top: number; text: string; selected: boolean }
+type Gesture = { x: number; y: number; dragging: boolean; id: number }
+
+// Ignore hand jitter until the pointer actually leaves the tap area. After
+// that it remains a drag, even when the pointer returns to its starting point.
+export function dragStep(p: Gesture, x: number, y: number) {
+  const dx = x - p.x
+  const dy = y - p.y
+  if (!p.dragging && Math.hypot(dx, dy) < 5) return
+  p.dragging = true
+  p.x = x
+  p.y = y
+  return { dx, dy }
+}
+
+export function keyboardPick(scene: Scene, others: boolean, focus: number, key: string) {
+  const step = key === '[' ? -1 : 1
+  const start = Math.max(0, focus) + (key === '[' || key === ']' ? step : 0)
+  const size = scene.nodes.length
+  for (let i = 0; i < size; i++) {
+    const index = (start + i * step + size) % size
+    if (others || scene.nodes[index].selected) return index
+  }
+  return -1
+}
 
 export default function Viewport({
   scene,
@@ -30,11 +54,13 @@ export default function Viewport({
   const canvas = useRef<HTMLCanvasElement>(null)
   const points = useRef<ScreenPoint[]>([])
   const camera = useRef<Camera>(initialCamera(scene.view))
-  const pointer = useRef<{ x: number; y: number; distance: number; id: number } | null>(null)
+  const pointer = useRef<Gesture | null>(null)
   const hover = useRef(-1)
   const [hint, setHint] = useState<Hint | null>(null)
   const redraw = useRef<() => void>(() => {})
   const flat = scene.view === 'Grid' || scene.dim === 1
+  const viewName =
+    scene.dim === 1 ? 'Cycle' : scene.view === 'Lattice' && scene.dim === 3 ? 'Cube' : scene.view
 
   const clearHint = useCallback(() => {
     if (hover.current < 0) return
@@ -95,21 +121,38 @@ export default function Viewport({
         el.width = Math.round(width * ratio)
         el.height = Math.round(height * ratio)
       }
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.setTransform(el.width / width, 0, 0, el.height / height, 0, 0)
       clearHint()
       schedule()
     }
     redraw.current = schedule
     const observer = new ResizeObserver(measure)
     observer.observe(el)
+    // A display change can alter the backing resolution without changing
+    // the element's CSS size, which ResizeObserver alone would miss.
+    let resolution: MediaQueryList
+    function watchResolution() {
+      resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      resolution.addEventListener('change', watchResolution, { once: true })
+      measure()
+    }
     const theme = new MutationObserver(() => {
       palette = readPalette()
       schedule()
     })
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] })
-    measure()
+    watchResolution()
     const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) return
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.shiftKey ||
+        !e.deltaY ||
+        Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      )
+        return
+      if ((e.deltaY > 0 && zoom <= 0.5) || (e.deltaY < 0 && zoom >= 2.5)) return
       e.preventDefault()
       onZoom(zoom + (e.deltaY < 0 ? 0.1 : -0.1))
     }
@@ -117,6 +160,7 @@ export default function Viewport({
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      resolution.removeEventListener('change', watchResolution)
       theme.disconnect()
       el.removeEventListener('wheel', wheel)
     }
@@ -124,21 +168,18 @@ export default function Viewport({
 
   function hit(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
-    let index = -1,
-      best = Infinity
-    points.current.forEach(({ x, y, r, depth, visible }, i) => {
-      if (!visible) return
-      const dist = Math.hypot(x - e.clientX + rect.left, y - e.clientY + rect.top)
-      if (dist > Math.max(r + 4, e.pointerType === 'touch' ? 14 : 8)) return
-      // Match the paint order when a selected point covers another vertex.
-      const selected = scene.nodes[i]?.selected && appearance.highlight
-      const score = dist - depth * 0.5 - (selected && dist <= r ? r : 0)
-      if (score < best) {
-        best = score
-        index = i
-      }
-    })
-    return index
+    return hitTest(
+      points.current,
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+      e.pointerType === 'touch',
+    )
+  }
+
+  function cancelGesture() {
+    if (!pointer.current) return
+    pointer.current = null
+    redraw.current()
   }
 
   function preview(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -164,12 +205,13 @@ export default function Viewport({
     <>
       <canvas
         tabIndex={0}
-        aria-label="Graph. Use arrow keys to rotate, plus or minus to zoom, Enter to inspect the first point and bracket keys to step through points."
+        aria-label={`${viewName} graph. ${flat ? '' : 'Use arrow keys to rotate. '}Press plus or minus to zoom, Enter to inspect a vertex and bracket keys to step through ${appearance.others ? 'vertices' : 'the independent set'}.`}
         className={'scene' + (hint ? ' over' : '') + (flat ? ' flat' : '')}
         ref={canvas}
         onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return
-          pointer.current = { x: e.clientX, y: e.clientY, distance: 0, id: e.pointerId }
+          if (!e.isPrimary) return cancelGesture()
+          if (e.button !== 0) return
+          pointer.current = { x: e.clientX, y: e.clientY, dragging: false, id: e.pointerId }
           clearHint()
           e.currentTarget.setPointerCapture(e.pointerId)
         }}
@@ -180,38 +222,31 @@ export default function Viewport({
             return
           }
           if (e.pointerId !== p.id) return
-          const dx = e.clientX - p.x,
-            dy = e.clientY - p.y
-          p.distance += Math.abs(dx) + Math.abs(dy)
-          p.x = e.clientX
-          p.y = e.clientY
-          if (flat || p.distance < 4) return
+          const delta = dragStep(p, e.clientX, e.clientY)
+          if (flat || !delta) return
           onStop()
           const step = scene.view === 'Lattice' ? -0.008 : 0.008
-          camera.current.azimuth += dx * step
-          camera.current.tilt += dy * step
+          camera.current.azimuth += delta.dx * step
+          camera.current.tilt += delta.dy * step
           redraw.current()
         }}
         onPointerUp={(e) => {
           const p = pointer.current
           if (p?.id !== e.pointerId) return
-          if (p.distance < 5) onPick(hit(e))
-          pointer.current = null
-          redraw.current()
+          if (!dragStep(p, e.clientX, e.clientY)) onPick(hit(e))
+          cancelGesture()
         }}
         onPointerLeave={clearHint}
-        onPointerCancel={() => {
-          pointer.current = null
-          redraw.current()
+        onPointerCancel={cancelGesture}
+        onLostPointerCapture={(e) => {
+          if (pointer.current?.id === e.pointerId) cancelGesture()
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.ctrlKey || e.metaKey || e.altKey) return
+          if (['Enter', ' ', '[', ']'].includes(e.key)) {
             e.preventDefault()
-            onPick(focus < 0 ? 0 : focus)
-          }
-          if (e.key === '[' || e.key === ']') {
-            const len = scene.nodes.length
-            onPick((Math.max(0, focus) + (e.key === ']' ? 1 : -1) + len) % len)
+            clearHint()
+            onPick(keyboardPick(scene, appearance.others, focus, e.key))
           }
           if (e.key === '+' || e.key === '=') onZoom(zoom + 0.1)
           if (e.key === '-') onZoom(zoom - 0.1)

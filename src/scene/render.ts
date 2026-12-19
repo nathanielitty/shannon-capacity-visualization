@@ -1,4 +1,4 @@
-import { rotation, type Scene, type Camera } from './geometry'
+import { rotation, torusRadii, type Point, type Scene, type Camera } from './geometry'
 
 const defaultPalette = { paper: '#faf9f5', ink: '#24211d', accent: '#bc3b21', muted: '#68635b' }
 
@@ -9,12 +9,31 @@ export type ScreenPoint = {
   light: number
   r: number
   visible: boolean
+  paintOrder: number
 }
 
 export interface Appearance {
   edges: boolean
   highlight: boolean
   others: boolean
+}
+
+/** Resolve overlapping markers in drawing order, then allow a small miss. */
+export function hitTest(points: ScreenPoint[], x: number, y: number, touch: boolean) {
+  let index = -1
+  let best = Infinity
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    if (!p.visible) continue
+    const distance = Math.hypot(p.x - x, p.y - y)
+    if (distance > Math.max(p.r + 4, touch ? 14 : 8)) continue
+    const gap = Math.max(0, distance - p.r)
+    if (gap < best || (gap === best && p.paintOrder > points[index].paintOrder)) {
+      index = i
+      best = gap
+    }
+  }
+  return index
 }
 
 /** The lattice uses parallel projection so each step on an axis has the same length. */
@@ -25,6 +44,41 @@ function cubeScale(scene: Scene, width: number, height: number) {
     (width - 92) / (side * Math.sqrt(2)),
     (height - 46) / (side * Math.sqrt(scene.dim)),
   )
+}
+
+const focal = 4.8
+const torusLift = 0.056
+
+// Fit the continuous surface, so spinning a sparse grid never changes its scale.
+function torusScale(normal: Point, cx: number, cy: number, markerScale: (size: number) => number) {
+  const { ring, tube } = torusRadii
+  function fits(size: number, axis: number, room: number) {
+    // A screen edge at distance 'room' gives a plane in camera space:
+    // size * coordinate + (room / focal) * depth <= room - marker.
+    // The ring contributes its radius in the ring plane, the tube in all directions.
+    const slope = room / focal
+    const length = Math.hypot(size, slope)
+    const axial = axis * size + normal[2] * slope
+    const radial = Math.sqrt(Math.max(0, length ** 2 - axial ** 2))
+    const marker = 8 * markerScale(size) * 1.15
+    return ring * radial + tube * length + marker <= room
+  }
+  let low = 0
+  let high = Math.min(cx * 0.88, cy * 1.02)
+  for (let i = 0; i < 12; i++) {
+    const size = i === 0 ? high : (low + high) / 2
+    const lift = torusLift * size
+    if (
+      fits(size, normal[0], cx - 4) &&
+      fits(size, -normal[0], cx - 4) &&
+      fits(size, normal[1], cy - 4 + lift) &&
+      fits(size, -normal[1], cy - 4 - lift)
+    ) {
+      if (i === 0) return high
+      low = size
+    } else high = size
+  }
+  return low
 }
 
 function scales(
@@ -108,6 +162,7 @@ function edges(
   const cube = view === 'Lattice' && dim > 1
   const torus = view === 'Torus' && dim > 1
   const near = new Set<number>()
+  if (focus < 0 && (!options.edges || !options.others)) return near
   const bands: number[][] = Array.from({ length: 16 }, () => [])
   const direct: number[] = [],
     wrapped: number[] = []
@@ -203,21 +258,22 @@ export function draw(
   const torus = view === 'Torus' && !flat
   const cube = view === 'Lattice' && !flat
   const turn = rotation(view, camera, dim)
+  const markerScale = (size: number) =>
+    Math.min(1.4, Math.max(0.69, size / (cube ? 252 : 295))) * (dim === 3 ? 7 / n : 12 / n)
+  const cx = width / 2
+  const cy = height / 2
   const fit = cube
     ? cubeScale(scene, width, height)
     : torus
-      ? Math.min(width * 0.44, height * 0.51)
+      ? torusScale(turn([0, 0, 1]), cx, cy, markerScale)
       : Math.min(width, height) * 0.388
   const size = Math.max(1, fit) * camera.zoom
-  const base =
-    Math.min(1.4, Math.max(0.69, size / (cube ? 252 : 295))) * (dim === 3 ? 7 / n : 12 / n)
-  const cx = width / 2,
-    cy = height / 2 - (torus ? size * 0.056 : 0)
+  const base = markerScale(size)
   ctx.fillStyle = paper
   ctx.fillRect(0, 0, width, height)
   const points = nodes.map(({ point, normal, selected }) => {
     const [x, y, z] = turn(point)
-    const scale = torus ? 4.8 / (4.8 - z) : 1
+    const scale = torus ? focal / (focal - z) : 1
     const light = normal
       ? Math.max(0.12, Math.min(1, 0.6 + z * 0.37 + turn(normal)[2] * 0.32))
       : flat
@@ -226,7 +282,15 @@ export function draw(
     const r = flat
       ? Math.min((size * 0.46) / (n - 1), 15)
       : (selected && options.highlight ? 8 : 3) * base * (cube ? 1 + z * 0.18 : scale)
-    return { x: cx + x * size * scale, y: cy + y * size * scale, depth: z, light, r, visible: true }
+    return {
+      x: cx + size * x * scale,
+      y: cy + size * (y * scale - (torus ? torusLift : 0)),
+      depth: z,
+      light,
+      r,
+      visible: true,
+      paintOrder: 0,
+    }
   })
   const near = edges(ctx, scene, points, size, options, focus, ink)
   const order = points.map((_, i) => i)
@@ -234,7 +298,8 @@ export function draw(
   const layer = (i: number) =>
     i === focus ? 3 : i === hover ? 2 : nodes[i].selected && options.highlight ? 1 : 0
   order.sort((a, b) => layer(a) - layer(b) || points[a].depth - points[b].depth)
-  for (const i of order) {
+  for (const [position, i] of order.entries()) {
+    points[i].paintOrder = position
     const { x, y, r, light } = points[i]
     const selected = nodes[i].selected && options.highlight
     if (!options.others && !selected && i !== focus && !near.has(i)) {
@@ -265,7 +330,8 @@ export function draw(
       ctx.textAlign = 'center'
       ctx.font = '14px "IBM Plex Sans", sans-serif'
       ctx.fillStyle = ink
-      ctx.fillText(String(i), cx + (x - cx) * 1.16, cy + (y - cy) * 1.16 + 5)
+      const offset = 1 + Math.max(size * 0.16, r + 12) / size
+      ctx.fillText(String(i), cx + (x - cx) * offset, cy + (y - cy) * offset + 5)
     }
   }
   ctx.globalAlpha = 1

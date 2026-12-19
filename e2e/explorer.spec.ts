@@ -83,7 +83,9 @@ test('follows a catalog link and drills into a pair in the entire tenth power', 
   await dialog.getByRole('button', { name: 'Pair counts' }).click()
   const cells = dialog.locator('.matrix button')
   await expect(cells).toHaveCount(49)
-  expect((await cells.allTextContents()).reduce((s, x) => s + Number(x), 0)).toBe(134753)
+  expect(
+    (await cells.allTextContents()).reduce((s, x) => s + Number(x.replaceAll(',', '')), 0),
+  ).toBe(134753)
   await cells.first().click()
   await dialog.locator('.vertex-list button').first().click()
   await expect(page.locator('.inspector')).toContainText('In the independent set')
@@ -201,7 +203,7 @@ test('changes pair axes and follows a cell to a specific section in power four',
   await page.getByRole('combobox', { name: 'Rows', exact: true }).selectOption('0')
   await expect(page.getByRole('combobox', { name: 'Columns', exact: true })).toHaveValue('1')
   await page.getByRole('combobox', { name: 'Columns', exact: true }).selectOption('3')
-  await page.locator('.pair-view .matrix button:enabled').first().click()
+  await page.locator('.pair-view .matrix button[aria-disabled="false"]').first().click()
   await expect(page.locator('.filter-tag')).toContainText('position 4')
   await page.locator('.vertex-list button').first().click()
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')

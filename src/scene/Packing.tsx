@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { Vertex } from '../math/cycles'
 import { vertexLabel } from '../components/Controls'
+import { moveOnGrid } from './gridNavigation'
 import { sectionAt, type Section } from './packing'
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -151,24 +152,7 @@ export default function Packing({ groups, n, fixed, changeSlice, select, selecte
                     }}
                     onFocus={() => setCursor(i)}
                     onClick={() => select(word)}
-                    onKeyDown={(e) => {
-                      if (!e.key.startsWith('Arrow')) return
-                      e.preventDefault()
-                      const x =
-                        ((i % n) +
-                          (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) +
-                          n) %
-                        n
-                      const y =
-                        (Math.floor(i / n) +
-                          (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0) +
-                          n) %
-                        n
-                      const target = e.currentTarget.parentElement!.children[
-                        y * n + x
-                      ] as HTMLButtonElement
-                      target.focus()
-                    }}
+                    onKeyDown={(e) => moveOnGrid(e, i, n, 'top-down')}
                   />
                 )
               })}

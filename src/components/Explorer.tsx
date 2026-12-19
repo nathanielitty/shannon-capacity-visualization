@@ -93,6 +93,14 @@ export default function Explorer(props: ExplorerProps) {
       document.querySelector('.inspector')?.scrollIntoView({ block: 'nearest' }),
     )
   }
+  const toggle = (key: keyof typeof appearance) => {
+    setAppearance((old) => {
+      const next = { ...old, [key]: !old[key] }
+      // Hiding one class of points must leave the other visible.
+      if (!next.others && !next.highlight) next[key === 'others' ? 'highlight' : 'others'] = true
+      return next
+    })
+  }
   const changeSlice = (id: number) => {
     setSliceIndex(id)
     inspect(undefined)
@@ -117,7 +125,7 @@ export default function Explorer(props: ExplorerProps) {
     return () => document.removeEventListener('keydown', escape)
   }, [current, list])
   return (
-    <main className={'explorer' + (full ? ' expanded' : '')}>
+    <main className={'explorer' + (full && props.active ? ' expanded' : '')}>
       <div className="stage-head">
         <div className="identity">
           <h1>
@@ -126,7 +134,7 @@ export default function Explorer(props: ExplorerProps) {
           </h1>
           <span className="graph-counts">
             <span className="mobile-total">
-              {count(vertices.length)} words <b>·</b>{' '}
+              {count(vertices.length)} {vertices.length === 1 ? 'word' : 'words'} <b>·</b>{' '}
             </span>
             {count(total)} vertices <b>·</b> {count(edges)} edges
           </span>
@@ -172,6 +180,7 @@ export default function Explorer(props: ExplorerProps) {
             changeSlice={(z) => changeSlice(z * layers.stride + cube)}
             openExample={() => props.load(5, 2)}
             showEdges={appearance.edges}
+            toggleEdges={() => toggle('edges')}
           />
         )}
         {view === 'Packing' && (
@@ -214,14 +223,18 @@ export default function Explorer(props: ExplorerProps) {
             </div>
             <div className="stage-footer">
               <div className="legend">
-                <span>
-                  <i className="dot" />
-                  Independent set
-                </span>
-                <span>
-                  <i className="dot other" />
-                  Other vertices
-                </span>
+                {appearance.highlight && (
+                  <span>
+                    <i className="dot" />
+                    Independent set
+                  </span>
+                )}
+                {appearance.others && (
+                  <span>
+                    <i className="dot other" />
+                    {appearance.highlight ? 'Other vertices' : 'Vertices'}
+                  </span>
+                )}
               </div>
               <div className="transport">
                 {!flat && (
@@ -313,21 +326,9 @@ export default function Explorer(props: ExplorerProps) {
         view={view}
         openList={() => setList(true)}
         appearance={appearance}
-        toggle={(k) =>
-          setAppearance((a) => ({
-            ...a,
-            [k]: !a[k],
-            ...(!a[k]
-              ? {}
-              : k === 'others'
-                ? { highlight: true }
-                : k === 'highlight'
-                  ? { others: true }
-                  : {}),
-          }))
-        }
+        toggle={toggle}
       />
-      {list && (
+      {list && props.active && (
         <VertexList
           n={n}
           d={d}

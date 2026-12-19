@@ -81,7 +81,7 @@ h3 {
   letter-spacing: -0.018em;
 }
 h1 {
-  font-size: clamp(32px, 3.2vw, 44px);
+  font-size: clamp(27px, 2.65vw, 34px);
   letter-spacing: -0.025em;
 }
 h3 {
@@ -230,6 +230,7 @@ b {
 }
 .dot {
   display: inline-block;
+  border-radius: 50%;
   width: 9px;
   height: 9px;
   background: var(--accent);
@@ -289,9 +290,9 @@ b {
   height: 18px;
 }
 .page {
-  width: min(1200px, 100% - 2 * var(--gutter));
+  width: min(1460px, 100% - 2 * var(--gutter));
   margin: auto;
-  padding: 32px 0 64px;
+  padding: 24px 0 48px;
 }
 .page > h1 {
   margin-bottom: 24px;
@@ -299,7 +300,7 @@ b {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(36, 33, 29, 0.32);
+  background: rgb(15 14 12 / 44%);
   z-index: 9;
 }
 .modal {
@@ -326,12 +327,6 @@ b {
 }
 .modal-head .icon-btn {
   margin-right: -6px;
-}
-.modal > p {
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--muted);
-  margin-top: 12px;
 }
 .segmented {
   display: flex;
@@ -361,20 +356,25 @@ b {
   width: 100%;
 }
 .vertex-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  column-gap: 12px;
+  font: 13px var(--mono);
   max-height: 43vh;
   overflow: auto;
 }
 .vertex-list button {
-  background: var(--tint);
   color: var(--text);
   text-align: left;
-  flex: 1 1 auto;
-  padding: 8px 12px;
-  font: 13px var(--mono);
-  border: 1px solid transparent;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  outline-offset: -2px;
+}
+.vertex-list p {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font:
+    14px 'IBM Plex Sans',
+    sans-serif;
 }
 .list-nav {
   display: flex;
@@ -411,6 +411,7 @@ b {
 .matrix {
   display: grid;
   gap: 2px;
+  grid-template-rows: 22px;
   align-items: center;
   text-align: center;
   font: 12px var(--mono);
@@ -419,9 +420,30 @@ b {
 .matrix-row {
   display: contents;
 }
+.matrix-row > span,
+.matrix > span {
+  position: sticky;
+  background: var(--bg);
+}
+.matrix-row > span {
+  left: 0;
+}
+.matrix > span {
+  top: 0;
+  z-index: 1;
+}
 .matrix button {
   min-height: 30px;
+  outline-offset: -3px;
   height: clamp(30px, 5.1vh, 48px);
+}
+.matrix button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+.matrix button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 .pair-selectors {
   display: flex;
@@ -456,7 +478,8 @@ b {
 @media (hover: hover) and (pointer: fine) {
   .btn:not(:disabled):hover,
   .icon-btn:not(:disabled):hover,
-  .vertex-list button:hover {
+  .vertex-list button:hover,
+  .figure-line .edge-toggle:hover {
     background: var(--tint);
     color: var(--accent);
     border-color: var(--accent);
@@ -476,7 +499,7 @@ b {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .matrix button:hover:not(:disabled) {
+  .matrix button:hover:not([aria-disabled='true']) {
     outline: 2px solid var(--text);
     outline-offset: -2px;
   }
@@ -490,7 +513,7 @@ b {
     gap: 24px;
   }
   .page {
-    padding-top: 32px;
+    padding-top: 20px;
   }
 }
 @media (max-width: 640px) {

@@ -19,6 +19,7 @@ export function indexOf(tuple: Vertex, n: number) {
 }
 
 const tau = 2 * Math.PI
+export const torusRadii = { ring: 0.7, tube: 0.3 }
 
 // The third coordinate offsets both angles, interleaving n distinct torus grids.
 // The projection only places vertices. Edges come from the graph itself.
@@ -35,23 +36,32 @@ function position(tuple: Vertex, n: number, view: View): Pick<Node, 'point' | 'n
       sin = Math.sin(u),
       cv = Math.cos(v),
       sv = Math.sin(v)
-    const r = 0.7 + 0.3 * cv
-    return { point: [r * cos, r * sin, 0.3 * sv], normal: [cv * cos, cv * sin, sv] }
+    const { ring, tube } = torusRadii
+    const r = ring + tube * cv
+    return { point: [r * cos, r * sin, tube * sv], normal: [cv * cos, cv * sin, sv] }
   }
   const scale = (x: number) => (2 * x) / (n - 1) - 1
   const side = view === 'Grid' ? 1 : tuple.length === 2 ? 0.77 : 0.61
-  return { point: [scale(a) * side, scale(b) * side, tuple.length > 2 ? scale(c) * side : 0] }
+  return { point: [scale(a) * side, -scale(b) * side, tuple.length > 2 ? scale(c) * side : 0] }
 }
 
 export function makeScene(n: number, dim: number, slice: Vertex, set: Vertex[], view: View): Scene {
-  const chosen = new Set(set.map((v) => indexOf(v, n)))
+  // Only the leading coordinates vary in this view. A tenth-power witness
+  // can contain over 100,000 words, but a displayed cube has just n³ cells.
+  const chosen = new Uint8Array(n ** dim)
+  for (const word of set) {
+    if (word.length !== dim + slice.length || !slice.every((x, i) => word[dim + i] === x)) continue
+    let id = 0
+    for (let axis = 0; axis < dim; axis++) id = id * n + word[axis]
+    chosen[id] = 1
+  }
   const nodes: Node[] = []
   const edges: Scene['edges'] = []
   const offsets = Array.from({ length: 3 ** dim }, (_, i) => digits(i, 3, dim))
-  for (let i = 0; i < n ** dim; i++) {
+  for (let i = 0; i < chosen.length; i++) {
     const coords = digits(i, n, dim)
     const tuple = coords.concat(slice)
-    nodes.push({ tuple, ...position(coords, n, view), selected: chosen.has(indexOf(tuple, n)) })
+    nodes.push({ tuple, ...position(coords, n, view), selected: chosen[i] === 1 })
     for (const offset of offsets) {
       let j = 0
       for (let k = 0; k < dim; k++) j = n * j + ((coords[k] + offset[k] + n - 1) % n)

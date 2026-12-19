@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { ExternalLink, Upload } from 'lucide-react'
 import { catalog } from '../data/catalog'
-import { theta } from '../math/cycles'
-import { count, Power } from './common'
+import { attainsPentagonBound, compareRates, theta } from '../math/cycles'
+import { count, cycles, decimal, Power } from './common'
 import type { Graph } from './Controls'
 import '../library.css'
 
 type OpenExample = { load: (n: number, d: number) => void }
-const cycles = [...new Set(catalog.map((c) => c.n))]
 const root = (size: number, d: number) => size ** (1 / d)
 const credits = import.meta.env.BASE_URL + 'constructions/credits.txt'
 
@@ -43,8 +42,8 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
     <main className="page catalog-page">
       <div className="library-head">
         <h1>Constructions</h1>
-        <button className="btn primary" onClick={onImport}>
-          <Upload /> Import construction
+        <button className="btn" onClick={onImport} aria-label="Import construction">
+          <Upload /> Import
         </button>
       </div>
       <div className="filter-row">
@@ -57,8 +56,8 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
             <th scope="col">Graph</th>
             <th scope="col">Construction</th>
             <th scope="col">Set size</th>
-            <th scope="col">Status</th>
-            <th scope="col">Capacity bound</th>
+            <th scope="col">For this power</th>
+            <th scope="col">Capacity lower bound</th>
             <th scope="col">Source</th>
           </tr>
         </thead>
@@ -78,8 +77,8 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
                 </button>
               </td>
               <td className="entry-size">{count(c.size)}</td>
-              <td className="entry-status">{c.exact ? 'Exact' : 'Lower bound'}</td>
-              <td className="entry-root">{root(c.size, c.d).toFixed(6)}</td>
+              <td className="entry-status">{c.exact ? 'Maximum' : 'Lower bound'}</td>
+              <td className="entry-root">{decimal(root(c.size, c.d))}</td>
               <td className="entry-citation">
                 <a href={c.url} className="entry-source" target="_blank" rel="noreferrer">
                   {c.source} <ExternalLink aria-hidden="true" />
@@ -90,9 +89,11 @@ export function Constructions({ load, onImport }: OpenExample & { onImport: () =
         </tbody>
       </table>
       <p className="footnote">
-        “Exact” means the set has the largest possible size for this power. Otherwise, the set gives
-        a lower bound on that size. The capacity bound is the set size raised to the reciprocal of
-        the power, rounded to six decimals.{' '}
+        A maximum set attains the independence number of its power.{' '}
+        <a href="https://arxiv.org/pdf/1504.01472#page=7" target="_blank" rel="noreferrer">
+          Known maxima
+        </a>
+        {' · '}
         <a target="_blank" rel="noreferrer" href={credits}>
           Data sources and credits
         </a>
@@ -113,19 +114,29 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
   }
   rows.sort((a, b) => a.d - b.d)
   const base = Math.min(cycleBound, ...rows.map((r) => root(r.size, r.d)))
-  const best = Math.max(...rows.map((r) => root(r.size, r.d)))
-  const exact = Math.abs(upper - best) < 1e-12
+  const best = rows.reduce((a, b) => (compareRates(a, b) >= 0 ? a : b))
+  const winners = rows.filter((r) => compareRates(r, best) === 0)
+  const exact = attainsPentagonBound(n, best)
   return (
     <main className="page bounds-page">
       <h1>Capacity bounds</h1>
       <CycleFilter n={n} select={setN} />
       <section className="bounds-chart">
         <div className="chart-top">
-          <h2>
-            Shannon capacity of{' '}
-            <i className="math">
-              C<sub>{n}</sub>
-            </i>
+          <h2 className="bound-expression">
+            {exact ? (
+              <>
+                Θ(<i>C</i>
+                <sub>{n}</sub>) = √5
+              </>
+            ) : (
+              <>
+                {count(best.size)}
+                <sup>1/{best.d}</sup> ≤ Θ(<i>C</i>
+                <sub>{n}</sub>) ≤ θ(<i>C</i>
+                <sub>{n}</sub>)
+              </>
+            )}
           </h2>
           <div>
             <span>
@@ -143,9 +154,10 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
           <span>Set size</span>
           <div>
             <span>{Number.isInteger(base) ? base : base.toFixed(6)}</span>
-            <span>{upper.toFixed(6)}</span>
+            <span>{decimal(upper)}</span>
           </div>
           <span>Lower bound</span>
+          <span className="bound-gap">Gap to θ</span>
         </div>
         {rows.map(({ id, d, size, custom }) => {
           const value = root(size, d)
@@ -154,9 +166,15 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
             <button
               key={id}
               className="bound-row"
+              data-best={winners.some((r) => r.id === id) || undefined}
+              aria-current={
+                graph.n === n && graph.d === d && custom === Boolean(graph.custom)
+                  ? 'true'
+                  : undefined
+              }
               onClick={() => (custom ? (location.hash = 'explorer') : load(n, d))}
               aria-label={'Open ' + (custom ? 'your set' : 'power ' + d)}
-              aria-describedby={'size-' + id + ' root-' + id}
+              aria-describedby={'size-' + id + ' root-' + id + ' gap-' + id}
             >
               <span>
                 {d}
@@ -167,58 +185,71 @@ export function Bounds({ load, graph }: OpenExample & { graph: Graph }) {
                 <i style={{ width: percent + '%' }} />
               </span>
               <span className="bound-value" id={'root-' + id}>
-                {value.toFixed(6)}
+                {decimal(value)}
+              </span>
+              <span id={'gap-' + id} className="bound-gap">
+                {decimal(Math.max(0, upper - value))}
               </span>
             </button>
           )
         })}
         <p className="chart-note">
+          {winners.length === 1 ? 'Power ' : 'Powers '}
+          {new Intl.ListFormat('en').format(winners.map((r) => r.d + (r.custom ? ' (yours)' : '')))}
           {exact ? (
-            <>
-              The five words in <Power n={5} d={2} /> reach the upper bound. The capacity is exactly
-              √5.
-            </>
+            winners.length === 1 ? (
+              ' reaches the Lovász bound.'
+            ) : (
+              ' reach the Lovász bound.'
+            )
           ) : (
             <>
-              The strongest lower bound shown is <strong>{best.toFixed(6)}</strong>. It falls{' '}
-              {(upper - best).toFixed(6)} short of the Lovász upper bound.
+              {winners.length === 1 ? ' gives' : ' give'} the highest lower bound in this
+              collection, <strong>{decimal(root(best.size, best.d))}</strong>.
             </>
-          )}{' '}
-          Select a row to see its vertices.
+          )}
         </p>
       </section>
       <div className="notes">
         <section>
-          <h2>Why take the root?</h2>
+          <h2>Lower bound</h2>
           <p>
-            A set of <i>m</i> words of length <i>d</i> gives <i>m</i> distinguishable messages over{' '}
-            <i>d</i> channel uses. The equivalent rate per use is <i>m</i>
-            <sup>1/d</sup>. For instance, 33 words in three uses give ∛33 ≈ 3.207534.
+            An independent set of <i>m</i> words of length <i>d</i> gives the bound <i>m</i>
+            <sup>1/d</sup> ≤ Θ(<i>C</i>
+            <sub>{n}</sub>).
           </p>
         </section>
         <section>
-          <h2>What caps the rate?</h2>
-          <p>
-            The{' '}
+          <h2>
             <a href="https://doi.org/10.1109/TIT.1979.1055985" target="_blank" rel="noreferrer">
-              Lovász number
-            </a>{' '}
-            bounds the rate for every power of an odd cycle. For cycle length <i>n</i>, its value is{' '}
-            <span className="math">n cos(π/n) / (1 + cos(π/n))</span>.
+              Lovász bound
+            </a>
+          </h2>
+          <p>
+            For an odd cycle,{' '}
+            <span className="math">
+              θ(C<sub>n</sub>) = n cos(π/n) / (1 + cos(π/n))
+            </span>
+            .
           </p>
         </section>
       </div>
       <p className="footnote">
-        Values are rounded to six decimals. The chart compares the sets in this collection. Other
-        constructions can give stronger bounds, including{' '}
-        <a
-          href="https://teorth.github.io/optimizationproblems/constants/9a.html"
-          target="_blank"
-          rel="noreferrer"
-        >
-          later work on C₇
-        </a>
-        .
+        Bounds and gaps are rounded to six decimals.
+        {n === 7 && (
+          <>
+            {' '}
+            See{' '}
+            <a
+              href="https://teorth.github.io/optimizationproblems/constants/9a.html"
+              target="_blank"
+              rel="noreferrer"
+            >
+              other bounds for C₇
+            </a>
+            .
+          </>
+        )}
       </p>
     </main>
   )

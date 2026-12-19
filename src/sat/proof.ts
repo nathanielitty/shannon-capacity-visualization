@@ -18,9 +18,12 @@ export type Result = { nodes: number } & (
 )
 
 export const MAX_SEARCH_VERTICES = 512
+export const MAX_SEARCH_NODES = 20_000
 
-export function validProblem({ n, d, k, pinned }: Problem): boolean {
+export function validProblem(problem: Problem): boolean {
   try {
+    if (!problem || typeof problem !== 'object' || Array.isArray(problem)) return false
+    const { n, d, k, pinned } = problem
     // Share the CNF input rules, independently of its download size limit.
     estimate(n, d, k, pinned)
     return true
@@ -36,7 +39,14 @@ export function verifyResult(problem: Problem, result: Result): boolean {
       return false
     const { n, d, k, pinned = [] } = problem
     if (result.status === 'sat') {
-      if (result.vertices.length < k || !verify(result.vertices, n, d).valid) return false
+      if (
+        !Array.isArray(result.vertices) ||
+        result.vertices.length < Math.max(k, pinned.length) ||
+        result.vertices.length > n ** d ||
+        !verify(result.vertices, n, d).valid
+      )
+        return false
+      if (!pinned.length) return true
       const ids = new Set(result.vertices.map((v) => vertexId(v, n)))
       return pinned.every((v) => ids.has(vertexId(v, n)))
     }
@@ -62,7 +72,8 @@ export function verifyResult(problem: Problem, result: Result): boolean {
         return bounds[d] < k
       }
       case 'tree':
-        return replay(problem, proof.steps)
+        // A completed search logs one branch or leaf per visited node.
+        return result.nodes === proof.steps.length && replay(problem, proof.steps)
       default:
         return false
     }
@@ -73,7 +84,14 @@ export function verifyResult(problem: Problem, result: Result): boolean {
 }
 
 function replay({ n, d, k, pinned = [] }: Problem, steps: Step[]): boolean {
-  if (n ** d > MAX_SEARCH_VERTICES || !Array.isArray(steps) || k === 0) return false
+  if (
+    n ** d > MAX_SEARCH_VERTICES ||
+    !Array.isArray(steps) ||
+    steps.length > MAX_SEARCH_NODES ||
+    k === 0 ||
+    !verify(pinned, n, d).valid
+  )
+    return false
   const words = Array.from({ length: n ** d }, (_, i) => vertexFromId(i + 1, n, d))
   // Without pins, translate one member of any nonempty solution to the origin.
   const anchors = pinned.length ? pinned : [words[0]]

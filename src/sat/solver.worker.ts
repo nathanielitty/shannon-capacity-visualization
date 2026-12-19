@@ -1,30 +1,60 @@
 import type { Vertex } from '../math/cycles'
-import { parseWitness } from './encoding'
-import { validProblem, verifyResult, type Problem, type Result } from './proof'
+import { catalog, loadVertices } from '../data/catalog'
+import { maxImportVertices, parseWitness } from './encoding'
+import { verifyResult, type Problem, type Result } from './proof'
 import { solve } from './solve'
 
-export type CheckRequest = { problem: Problem; file?: File; candidate?: Vertex[] }
+export type CheckRequest = {
+  problem: Problem
+  file?: File
+  candidate?: Vertex[]
+  catalogBase?: string
+}
 export type CheckedResult = { problem: Problem; result: Result }
 export type CheckResponse = CheckedResult | { error: string }
+
+function readSaved(text: string): CheckedResult {
+  const { problem, result }: CheckedResult = JSON.parse(text)
+  const invalid = new Error('Choose a saved JSON witness or proof.')
+  if (!problem || !result) throw invalid
+  const { n, d, k, pinned } = problem
+  if (k < 1 || n < 5 || n > 15 || d > 10) throw invalid
+
+  // Apply the text import limits before checking pins or comparing pairs.
+  const limit = maxImportVertices(n, d)
+  if (
+    (pinned && pinned.length > limit) ||
+    (result.status === 'sat' && result.vertices?.length > limit)
+  ) {
+    throw new Error(
+      `This graph supports imports of up to ${limit.toLocaleString('en-US')} vertices.`,
+    )
+  }
+
+  // Pass only certificate fields to the checker and back across the worker
+  // boundary. In particular, uploaded metadata cannot supply a catalog URL.
+  const saved = { n, d, k, pinned }
+  const { status, nodes } = result
+  if (status === 'sat') {
+    return { problem: saved, result: { status, nodes, vertices: result.vertices } }
+  }
+  if (status === 'unsat' && result.proof) {
+    const proof = result.proof
+    const { kind } = proof
+    if (kind === 'slices')
+      return { problem: saved, result: { status, nodes, proof: { kind, bounds: proof.bounds } } }
+    if (kind === 'conflict')
+      return { problem: saved, result: { status, nodes, proof: { kind, edge: proof.edge } } }
+    if (kind === 'tree')
+      return { problem: saved, result: { status, nodes, proof: { kind, steps: proof.steps } } }
+  }
+  throw invalid
+}
 
 async function readFile(file: File, current: Problem): Promise<CheckedResult> {
   if (file.size > 12 * 1024 * 1024) throw new Error('Choose a file under 12 MiB.')
   const text = await file.text()
-  if (text.trimStart().startsWith('{')) {
-    const { problem, result }: CheckedResult = JSON.parse(text)
-    if (
-      !problem ||
-      !result ||
-      !validProblem(problem) ||
-      problem.k < 1 ||
-      problem.n < 5 ||
-      problem.n > 15 ||
-      problem.d > 10
-    ) {
-      throw new Error('Choose a saved JSON witness or proof.')
-    }
-    return { problem, result }
-  }
+  if (text.trimStart().startsWith('{')) return readSaved(text)
 
   const { n, d, k, pinned } = current
   if (!Number.isSafeInteger(k) || k < 1) {
@@ -34,15 +64,23 @@ async function readFile(file: File, current: Problem): Promise<CheckedResult> {
   return { problem: current, result: { status: 'sat', vertices, nodes: 0 } }
 }
 
+async function decide({ problem, candidate, catalogBase }: CheckRequest): Promise<CheckedResult> {
+  const { n, d, k, pinned } = problem
+  if (!candidate && catalogBase && !pinned?.length) {
+    const known = catalog.find((c) => c.n === n && c.d === d && c.size >= k)
+    // A failed fetch leaves the local decision procedure available offline.
+    if (known) candidate = await loadVertices(known, catalogBase).catch(() => undefined)
+  }
+  return {
+    problem,
+    result: candidate ? { status: 'sat', vertices: candidate, nodes: 0 } : solve(problem),
+  }
+}
+
 self.onmessage = async ({ data }: MessageEvent<CheckRequest>) => {
   try {
-    const { problem, candidate, file } = data
-    const checked: CheckedResult = file
-      ? await readFile(file, problem)
-      : {
-          problem,
-          result: candidate ? { status: 'sat', vertices: candidate, nodes: 0 } : solve(problem),
-        }
+    const { problem, file } = data
+    const checked = file ? await readFile(file, problem) : await decide(data)
     const undecided = !file && checked.result.status === 'unknown'
     if (!undecided && !verifyResult(checked.problem, checked.result)) {
       throw new Error('The result failed the independent check.')

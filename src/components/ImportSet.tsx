@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { AlertCircle, FileText, FolderOpen, X } from 'lucide-react'
+import { useWorkerTask } from './useWorkerTask'
+import { cycles, powers } from './common'
 import type { Vertex } from '../math/cycles'
 import type { ImportRequest, ImportResult } from '../sat/import.worker'
 import '../import.css'
@@ -9,9 +11,6 @@ interface ImportSetProps {
   d: number
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
 }
-
-const cycles = [5, 7, 9, 11, 13, 15]
-const powers = Array.from({ length: 10 }, (_, index) => index + 1)
 
 function example(d: number) {
   if (d === 1) return '0\n2'
@@ -24,41 +23,25 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { task, run, cancel } = useWorkerTask()
+  const busy = task !== null
   const picker = useRef<HTMLInputElement>(null)
-  const worker = useRef<Worker | null>(null)
   const hintId = useId()
-
-  useEffect(() => () => worker.current?.terminate(), [])
 
   function submit() {
     if (busy) return
     setError('')
-    setBusy(true)
-    function finish() {
-      worker.current?.terminate()
-      worker.current = null
-      setBusy(false)
-    }
-    function failed() {
-      finish()
-      setError('Could not start the checker. Reload the page and try again.')
-    }
-    try {
-      const checker = new Worker(new URL('../sat/import.worker.ts', import.meta.url), {
-        type: 'module',
-      })
-      worker.current = checker
-      checker.onerror = failed
-      checker.onmessage = ({ data }: MessageEvent<ImportResult>) => {
-        finish()
+    run<ImportRequest, ImportResult>({
+      name: 'import',
+      start: () =>
+        new Worker(new URL('../sat/import.worker.ts', import.meta.url), { type: 'module' }),
+      request: { n: cycle, d: power, source: file ?? text },
+      complete(data) {
         if ('error' in data) setError(data.error)
         else onOpen(cycle, power, data.vertices)
-      }
-      checker.postMessage({ n: cycle, d: power, source: file ?? text } satisfies ImportRequest)
-    } catch {
-      failed()
-    }
+      },
+      failed: () => setError('Could not check this construction. Try again.'),
+    })
   }
 
   return (
@@ -105,8 +88,8 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
       </div>
 
       <p id={hintId} className="import-hint">
-        Use one vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from
-        0 to {cycle - 1}. For the exported CNF, paste the <code>v</code> lines from your SAT solver.
+        One vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from 0 to{' '}
+        {cycle - 1}. For a SAT model, paste the solver’s <code>v</code> lines.
       </p>
 
       <div className="import-source">
@@ -171,7 +154,13 @@ export default function ImportSet({ n, d, onOpen }: ImportSetProps) {
         </div>
       )}
       <div className="import-row import-footer">
-        <span>Your browser checks files up to 8 MiB.</span>
+        {busy ? (
+          <button type="button" className="link-btn" onClick={cancel}>
+            Cancel
+          </button>
+        ) : (
+          <span>File limit 8 MiB</span>
+        )}
         <button className="btn primary" disabled={busy || (!file && !text.trim())} type="submit">
           {busy ? 'Checking…' : 'Verify and open'}
         </button>

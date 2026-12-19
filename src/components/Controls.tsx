@@ -1,10 +1,10 @@
 import { Check, RotateCcw, Download, ExternalLink, Info, List, Upload } from 'lucide-react'
 import { catalog } from '../data/catalog'
-import { theta, type Vertex } from '../math/cycles'
+import { attainsPentagonBound, theta, type Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
 import type { Layout } from './Explorer'
 import type { Appearance } from '../scene/render'
-import { count, decimal, Stepper } from './common'
+import { count, decimal, Stepper, cycles, powers } from './common'
 
 export interface Graph {
   n: number
@@ -13,6 +13,7 @@ export interface Graph {
   custom?: boolean
 }
 export interface ExplorerProps extends Graph {
+  active: boolean
   load: (n: number, d: number) => void
   onImport: () => void
   onEdit: (v: Vertex[]) => void
@@ -34,13 +35,26 @@ export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load
         <span>
           Cycle length <i className="math">n</i>
         </span>
-        <Stepper label="cycle length" min={5} max={15} step={2} value={n} set={(v) => load(v, d)} />
+        <Stepper
+          label="cycle length"
+          min={cycles[0]}
+          max={cycles[cycles.length - 1]}
+          step={2}
+          value={n}
+          set={(v) => load(v, d)}
+        />
       </div>
       <div className="param">
         <span>
           Strong power <i className="math">d</i>
         </span>
-        <Stepper label="strong power" min={1} max={10} value={d} set={(v) => load(n, v)} />
+        <Stepper
+          label="strong power"
+          min={powers[0]}
+          max={powers[powers.length - 1]}
+          value={d}
+          set={(v) => load(n, v)}
+        />
       </div>
       <button
         aria-label="Reset graph"
@@ -168,24 +182,28 @@ export default function Controls({
         </h2>
         <div className="comparison">
           <span>
-            Lower bound<strong>{decimal(lower)}</strong>
+            Set lower bound<strong>{size ? decimal(lower) : '—'}</strong>
           </span>
           <span>
             Lovász upper bound<strong>{decimal(upper)}</strong>
           </span>
         </div>
-        <CapacityInterval lower={lower} upper={upper} />
-        <div className="equation">
-          {n === 5 && Math.abs(upper - lower) < 1e-10 ? (
-            'Bounds coincide at √5'
-          ) : (
-            <>
-              Gap <span>{decimal(Math.max(0, upper - lower))}</span>
-            </>
-          )}
-        </div>
+        {size > 0 && (
+          <>
+            <CapacityInterval lower={lower} upper={upper} />
+            <div className="equation">
+              {attainsPentagonBound(n, { size, d }) ? (
+                'Bounds coincide at √5'
+              ) : (
+                <>
+                  Gap to θ <span>{decimal(Math.max(0, upper - lower))}</span>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </section>
-      {view !== 'Packing' && view !== 'Pair counts' && (
+      {view !== 'Graph' && view !== 'Packing' && view !== 'Pair counts' && (
         <section className="display-options">
           {(
             [
@@ -193,20 +211,18 @@ export default function Controls({
               ['others', 'Show other vertices'],
               ['highlight', 'Highlight independent set'],
             ] as const
-          )
-            .filter(([k]) => view !== 'Graph' || k === 'edges')
-            .map(([k, label]) => (
-              <button
-                role="switch"
-                key={k}
-                aria-checked={appearance[k]}
-                className="toggle"
-                onClick={() => toggle(k)}
-              >
-                {label}
-                <i />
-              </button>
-            ))}
+          ).map(([k, label]) => (
+            <button
+              role="switch"
+              key={k}
+              aria-checked={appearance[k]}
+              className="toggle"
+              onClick={() => toggle(k)}
+            >
+              {label}
+              <i />
+            </button>
+          ))}
         </section>
       )}
     </aside>

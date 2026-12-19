@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { solve, type Problem, type Result } from './solve'
-import { verifyResult } from './proof'
+import { validProblem, verifyResult } from './proof'
 
 describe('bounded independent set decision', () => {
   it('finds witnesses and proves the adjacent-slice upper bounds', () => {
@@ -49,6 +49,34 @@ describe('bounded independent set decision', () => {
     ).toBe(false)
   })
 
+  it('checks pins without allocating a search graph above the search limit', () => {
+    const problem = {
+      n: 7,
+      d: 4,
+      k: 2,
+      pinned: [
+        [0, 0, 0, 0],
+        [2, 0, 0, 0],
+      ],
+    }
+    const witness = solve(problem, 0)
+    expect(witness).toMatchObject({ status: 'sat', nodes: 0 })
+    expect(verifyResult(problem, witness)).toBe(true)
+    expect(solve({ ...problem, k: 3 }).status).toBe('unknown')
+
+    const impossible = {
+      ...problem,
+      pinned: [
+        [0, 0, 0, 0],
+        [6, 1, 0, 6],
+      ],
+    }
+    const proof = solve(impossible, 0)
+    expect(proof).toMatchObject({ status: 'unsat', proof: { kind: 'conflict' }, nodes: 0 })
+    expect(verifyResult(impossible, proof)).toBe(true)
+    expect(verifyResult(problem, proof)).toBe(false)
+  })
+
   it('replays a serialized search proof and rejects incomplete proofs', () => {
     // Two words in the same row prevent extending this pair to five.
     const problem = {
@@ -67,8 +95,52 @@ describe('bounded independent set decision', () => {
     expect(verifyResult(problem, result)).toBe(true)
     expect(verifyResult({ ...problem, pinned: [] }, result)).toBe(false)
     expect(verifyResult({ ...problem, k: 4 }, result)).toBe(false)
+    expect(verifyResult(problem, { ...result, nodes: 0 })).toBe(false)
     result.proof.steps.pop()
+    result.nodes--
     expect(verifyResult(problem, result)).toBe(false)
+  })
+
+  it('requires an exact partition, valid branch choices and full proof consumption', () => {
+    const problem = { n: 7, d: 1, k: 4 }
+    // Translate one choice to ID 1. The remaining candidates are 3, 4, 5, 6.
+    const proof = (steps: (number | number[][])[]): Result => ({
+      status: 'unsat',
+      nodes: steps.length,
+      proof: { kind: 'tree', steps },
+    })
+    const cover = [
+      [3, 4],
+      [5, 6],
+    ]
+    expect(verifyResult(problem, proof([cover]))).toBe(true)
+    expect(
+      verifyResult(
+        problem,
+        proof([
+          [
+            [3, 4],
+            [5, 5],
+          ],
+        ]),
+      ),
+    ).toBe(false)
+    expect(verifyResult(problem, proof([[[3, 4], [6]]]))).toBe(false)
+    expect(verifyResult(problem, proof([cover, []]))).toBe(false)
+    expect(verifyResult(problem, proof([1, [], cover]))).toBe(false)
+    expect(verifyResult(problem, proof([3, [[5, 6]], [[4, 5], [6]]]))).toBe(true)
+    expect(verifyResult(problem, proof([3, [[5, 6]], [[4], [6]]]))).toBe(false)
+  })
+
+  it('fails closed on malformed problem and witness data', () => {
+    const missing = null as unknown as Problem
+    expect(validProblem(missing)).toBe(false)
+    expect(solve(missing).status).toBe('unknown')
+    const problem = { n: 5, d: 1, k: 1 }
+    for (const vertices of [null, { length: 1, 0: [0] }, [[0], [0]], [[0], [4]], [[5]]]) {
+      const result = { status: 'sat', vertices, nodes: 0 } as Result
+      expect(verifyResult(problem, result)).toBe(false)
+    }
   })
 
   it('rejects a false clique, an invalid bound, and a witness missing a pin', () => {
