@@ -4,7 +4,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const tab = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 
 test('keeps the layer and inspected vertex on return from Bounds', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?graph=7-3')
   await button(page, 'Layer 0, 3 words').click()
   await button(page, 'Inspect vertex (5, 0, 0)').click()
   const inspector = page.getByRole('region', { name: 'Vertex details' })

@@ -20,7 +20,7 @@ async function loadResult(page: Page, text: string, name = 'result.json') {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/#sat')
+  await page.goto('/?graph=7-3#sat')
 })
 
 test('checks a catalog witness and opens that construction in Explorer', async ({ page }) => {

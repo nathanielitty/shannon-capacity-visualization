@@ -6,7 +6,7 @@ import { catalog, loadVertices } from './catalog'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('construction catalog', () => {
-  it('uses unique shareable IDs and embeds the starting construction', () => {
+  it('uses unique shareable IDs and embeds the 33-word construction', () => {
     expect(new Set(catalog.map((c) => c.id)).size).toBe(catalog.length)
     expect(catalog.find((c) => c.id === '7-3')?.vertices).toHaveLength(33)
   })

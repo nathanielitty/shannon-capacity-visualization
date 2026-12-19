@@ -1,7 +1,7 @@
 import { Activity, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { verifiedVertices } from './data/verified'
-import { catalog, references } from './data/catalog'
+import { catalog, defaultConstruction, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
 import type { Graph } from './components/Controls'
@@ -17,8 +17,6 @@ const tabs = {
   sat: 'Verify',
 } as const
 type Tab = keyof typeof tabs
-const initial = catalog.find((c) => c.id === '7-3')!
-const initialGraph: Graph = { n: initial.n, d: initial.d, vertices: initial.vertices! }
 function routeGraph() {
   const id = new URLSearchParams(location.search).get('graph')
   if (!id) return null
@@ -59,7 +57,7 @@ export default function App() {
   const [importing, setImporting] = useState(false)
   const [requested, restore] = useState(() => ({ id: routeGraph() }))
   const activeId = useRef(requested.id)
-  const [graph, setGraph] = useState<Graph | null>(requested.id ? null : initialGraph)
+  const [graph, setGraph] = useState<Graph | null>(null)
   const [revision, bump] = useState(0)
   const [loading, setLoading] = useState(false)
   const [failure, setFailure] = useState('')
@@ -88,7 +86,8 @@ export default function App() {
     setFailure('')
     setImporting(false)
     const url = new URL(location.href)
-    activeId.current = next.custom || (next.n === 7 && next.d === 3) ? null : next.n + '-' + next.d
+    const id = next.n + '-' + next.d
+    activeId.current = next.custom || id === defaultConstruction.id ? null : id
     if (activeId.current) url.searchParams.set('graph', activeId.current)
     else url.searchParams.delete('graph')
     history.replaceState(null, '', url)
@@ -125,9 +124,9 @@ export default function App() {
   useEffect(() => {
     // A deep link can target any tab. Resolve its construction before mounting
     // the form so that its initial target comes from the requested graph.
-    if (!requested.id) return
-    const [n, d] = requested.id.split('-').map(Number)
-    const entry = catalog.find((c) => c.id === requested.id)
+    const id = requested.id ?? defaultConstruction.id
+    const [n, d] = id.split('-').map(Number)
+    const entry = catalog.find((c) => c.id === id)
     const controller = new AbortController()
     const vertices = entry ? verifiedVertices(entry, controller.signal) : Promise.resolve([])
     vertices
@@ -154,7 +153,7 @@ export default function App() {
       if (id !== activeId.current) {
         activeId.current = id
         setFailure('')
-        setGraph(id ? null : initialGraph)
+        setGraph(null)
         restore({ id })
         bump((x) => x + 1)
       }

@@ -1,5 +1,5 @@
 import { Check, RotateCcw, Download, ExternalLink, Info, List, Upload } from 'lucide-react'
-import { catalog } from '../data/catalog'
+import { catalog, defaultConstruction } from '../data/catalog'
 import { attainsPentagonBound, theta, type Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
 import type { Layout } from './Explorer'
@@ -60,7 +60,7 @@ export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load
         aria-label="Reset graph"
         title="Reset graph"
         className="icon-btn"
-        onClick={() => load(7, 3)}
+        onClick={() => load(defaultConstruction.n, defaultConstruction.d)}
       >
         <RotateCcw />
       </button>

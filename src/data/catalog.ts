@@ -108,6 +108,10 @@ function thirteenCube(): Vertex[] {
 
 const sevenFifth = construction(7, 5, 367, 'Circular graph construction', 'polak')
 
+const sevenSeventh = construction(7, 7, 3670, 'Product of 367 and 10', 'polak')
+
+export const defaultConstruction = sevenSeventh
+
 export const catalog: Construction[] = [
   ...firstPowers(5),
   construction(5, 3, 10, 'Product of 5 and 2', 'survey', product(square(5), cycle(5)), true),
@@ -117,7 +121,7 @@ export const catalog: Construction[] = [
   construction(7, 4, 108, 'Fixed-cardinality annealing', 'oktiabrev'),
   sevenFifth,
   construction(7, 6, 1120, 'Sixth power', 'itty'),
-  construction(7, 7, 3670, 'Product of 367 and 10', 'polak'),
+  sevenSeventh,
   construction(7, 10, 134753, 'Augmented product', 'itty'),
   ...firstPowers(9),
   construction(9, 3, 81, 'Linear code', 'survey', nineCube(), true),
@@ -139,7 +143,7 @@ export async function loadVertices(
   base = import.meta.env.BASE_URL,
 ): Promise<Vertex[]> {
   if (c.vertices) return c.vertices
-  if (c.id === '7-7') return product(await loadVertices(sevenFifth, base), square(7))
+  if (c.id === sevenSeventh.id) return product(await loadVertices(sevenFifth, base), square(7))
 
   const response = await fetch(`${base}constructions/${c.id}.txt`)
   if (!response.ok) throw new Error(`Could not load construction ${c.id}.`)

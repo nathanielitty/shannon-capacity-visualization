@@ -2,7 +2,7 @@ import type { Construction } from './catalog'
 import type { Loaded } from './catalog.worker'
 import { verify, type Vertex } from '../math/cycles'
 
-// Keep the initial view synchronous. Parse and verify large sets off the UI thread.
+// Check small embedded sets directly. Fetch and verify other sets off the UI thread.
 export function verifiedVertices(c: Construction, signal: AbortSignal): Promise<Vertex[]> {
   if (signal.aborted) return Promise.reject(signal.reason)
   if (c.vertices) {

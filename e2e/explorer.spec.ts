@@ -2,8 +2,22 @@ import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('inspects, edits and restores the starting construction', async ({ page }) => {
+test('opens the seventh power by default and returns to it on reset', async ({ page }) => {
   await page.goto('/')
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.identity h1')).toContainText('Product of 367 and 10')
+  await expect(page.locator('.set-size strong')).toHaveText('3,670')
+  await button(page, 'Decrease strong power').click()
+  await expect(page).toHaveURL(/graph=7-6$/)
+  await button(page, 'Reset graph').click()
+  await expect(page).toHaveURL('/')
+  await expect(page.locator('.set-size strong')).toHaveText('3,670')
+  await page.reload()
+  await expect(page.locator('.set-size strong')).toHaveText('3,670')
+})
+
+test('inspects, edits and restores the 33-word construction', async ({ page }) => {
+  await page.goto('/?graph=7-3')
   await expect(page.locator('.graph-counts')).toContainText('343 vertices · 4,459 edges')
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.paper-vertices button')).toHaveCount(49)
@@ -27,7 +41,7 @@ test('inspects, edits and restores the starting construction', async ({ page }) 
 test('changes the graph without losing keyboard focus and resets the camera', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
-  await page.goto('/')
+  await page.goto('/?graph=7-3')
   for (const direction of ['Increase', 'Decrease', 'Increase', 'Decrease']) {
     const step = button(page, direction + ' strong power')
     await step.click()
@@ -52,7 +66,7 @@ test('changes the graph without losing keyboard focus and resets the camera', as
 })
 
 test('validates imported coordinates and preserves a custom set across tabs', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?graph=7-3')
   await button(page, 'Import a construction').click()
   const text = page.getByRole('textbox', { name: 'Vertices or SAT model' })
   await text.fill('0 0 0\n6 6 0')
@@ -96,7 +110,7 @@ test('fits mobile views and scrolls the selected point into view', async ({ page
   await page.goto('/')
   await button(page, 'Graph').click()
   await button(page, 'View vertices').click()
-  await button(page, '(0, 0, 0)').click()
+  await page.getByRole('dialog').locator('.vertex-list button').first().click()
   await expect(page.locator('.inspector')).toBeInViewport()
   for (const tab of ['Constructions', 'Bounds', 'Verify', 'Explorer']) {
     await page.getByRole('link', { name: tab, exact: true }).click()
@@ -150,7 +164,7 @@ test('links all five words and numbered squares of Figure 1 across both seams', 
 })
 
 test('distinguishes word layers from boxes carried into a packing plane', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?graph=7-3')
   await button(page, 'Layer 0, 3 words').click()
   await expect(page.locator('.paper-table')).toHaveCount(0)
   await button(page, 'Inspect vertex (5, 0, 0)').click()
@@ -219,7 +233,7 @@ test('shows each word in its own layer preview and retains keyboard focus when s
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 740 })
-  await page.goto('/')
+  await page.goto('/?graph=7-3')
   const layers = page.getByRole('group', { name: 'Word layers' })
   await expect(layers.locator('circle')).toHaveCount(33)
   const previews = await layers.getByRole('button').evaluateAll((elements) =>
@@ -243,7 +257,7 @@ test('reports the same lower bound in Explorer and Bounds', async ({ page }) => 
   await expect(page.locator('.interval span')).toHaveText(['3', '3.1', '3.2', '3.3', '3.4'])
   const bound = await page.locator('.comparison strong').first().innerText()
   await button(page, 'How bounds work').click()
-  await expect(button(page, 'Open power 3').locator('.bound-value')).toHaveText(bound)
+  await expect(button(page, 'Open power 7').locator('.bound-value')).toHaveText(bound)
 })
 
 test('opens the 367-word example on a most populated layer and keeps its coordinates across views', async ({
