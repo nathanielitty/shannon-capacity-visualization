@@ -3,12 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { verify } from '../math/cycles'
 import { formatVertices } from '../sat/encoding'
-import { catalog, fifteenEighth } from './catalog'
+import { catalog, elevenNinth, fifteenEighth } from './catalog'
+import eleven from './eleven.json'
 import {
   boundFor,
   bounds,
   capacities,
   checkAugmentation,
+  elevenProducts,
   loadBound,
   productScript,
   wordSet,
@@ -17,13 +19,12 @@ import {
 describe('lower bounds', () => {
   it('covers each power with the best direct construction or split into two powers', () => {
     expect(bounds.flat()).toHaveLength(60)
+    const constructions = [...catalog, elevenNinth, fifteenEighth]
     for (const { n, d, size, parts } of bounds.flat()) {
-      expect(
-        parts.every((part) => part.n === n && [...catalog, fifteenEighth].includes(part)),
-      ).toBe(true)
+      expect(parts.every((part) => part.n === n && constructions.includes(part))).toBe(true)
       expect(parts.reduce((total, part) => total + part.d, 0)).toBe(d)
       expect(parts.reduce((total, part) => total * part.size, 1)).toBe(size)
-      for (const c of catalog.filter((c) => c.n === n && c.d === d)) {
+      for (const c of constructions.filter((c) => c.n === n && c.d === d)) {
         expect(size).toBeGreaterThanOrEqual(c.size)
       }
       for (let i = 1; i < d; i++)
@@ -36,7 +37,7 @@ describe('lower bounds', () => {
       [5, 2, 5],
       [7, 10, 134753],
       [9, 3, 81],
-      [11, 6, 21909],
+      [11, 9, 3_245_680],
       [13, 6, 62530],
       [15, 8, 8076974],
     ])
@@ -63,6 +64,77 @@ describe('lower bounds', () => {
     expect(at(81)).toEqual([...base[0], ...base[1], ...base[0]])
     expect(at(size - 1)).toEqual([...base[80], ...base[80], ...base[80]])
     expect(() => at(size)).toThrow()
+  })
+})
+
+describe('C11 product certificates', () => {
+  it('propagates the improved witnesses to powers eight and ten', () => {
+    expect([5, 6, 7, 8, 9, 10].map((d) => boundFor(11, d).size)).toEqual([
+      4_002, 21_913, 113_380, 592_296, 3_245_680, 16_785_358,
+    ])
+    expect(boundFor(11, 8).parts.map((c) => c.d)).toEqual([5, 3])
+    expect(boundFor(11, 10).parts.map((c) => c.d)).toEqual([6, 4])
+  })
+
+  it('reproduces the complete sixth-power download from the six disjoint products', async () => {
+    const products = elevenProducts(eleven.blocks, eleven.sixth, 6)
+    expect(products).toHaveLength(6)
+    const words = wordSet(...products)
+    expect(words.size).toBe(21_913)
+    expect(formatVertices(words.vertices!)).toBe(
+      await readFile('public/constructions/11-6.txt', 'utf8'),
+    )
+  })
+
+  it('indexes every boundary of the ninth-power products without expanding them', async () => {
+    const words = await loadBound(boundFor(11, 9), new AbortController().signal)
+    expect(words.vertices).toBeUndefined()
+    expect(words.products).toHaveLength(16)
+    let index = 0
+    for (const blocks of words.products) {
+      expect(words.at(index)).toEqual(blocks.flatMap((block) => block[0]))
+      index += blocks.reduce((size, block) => size * block.length, 1)
+      expect(words.at(index - 1)).toEqual(blocks.flatMap((block) => block.at(-1)!))
+    }
+    expect(index).toBe(3_245_680)
+    expect(words.size).toBe(index)
+  })
+
+  it('rejects bad blocks, incorrect dimensions, duplicates and wraparound conflicts', () => {
+    const blocks = [[[0, 0, 0]], [[10, 0, 0]], [[2, 0, 0]]]
+    expect(() => elevenProducts([[...blocks[0], ...blocks[1]]], [[0, 0]], 6)).toThrow(/block/)
+    expect(() => elevenProducts(blocks, [[0, 3]], 6)).toThrow(/product/)
+    expect(() => elevenProducts(blocks, [[0, 1]], 9)).toThrow(/product/)
+    expect(() =>
+      elevenProducts(
+        blocks,
+        [
+          [0, 0],
+          [0, 0],
+        ],
+        6,
+      ),
+    ).toThrow(/Conflicting/)
+    expect(() =>
+      elevenProducts(
+        blocks,
+        [
+          [0, 0],
+          [1, 1],
+        ],
+        6,
+      ),
+    ).toThrow(/Conflicting/)
+    expect(() =>
+      elevenProducts(
+        blocks,
+        [
+          [0, 0],
+          [1, 2],
+        ],
+        6,
+      ),
+    ).not.toThrow()
   })
 })
 

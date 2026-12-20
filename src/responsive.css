@@ -111,13 +111,6 @@
   .controls h2 {
     margin-bottom: 12px;
   }
-
-  .explorer:not(.expanded) .scene {
-    touch-action: pan-y pinch-zoom;
-  }
-  .graph-scene {
-    height: clamp(360px, 65dvh, 540px);
-  }
 }
 @media (max-width: 710px) {
   .stage-head {
@@ -265,19 +258,8 @@
     padding-inline: 10px;
     font-size: 13px;
   }
-  .stage-footer {
-    font-size: 13px;
-  }
 }
 @media (max-width: 400px) {
-  .pair-view .pair-selectors {
-    margin-left: 0;
-    gap: 14px;
-  }
-  .pair-view .pair-selectors label {
-    font-size: 13px;
-    gap: 3px;
-  }
   .view-tools {
     gap: clamp(9px, 2.8vw, 12px);
   }

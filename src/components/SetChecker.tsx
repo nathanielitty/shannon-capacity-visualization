@@ -1,68 +1,11 @@
 import { useState } from 'react'
-import { ArrowUpRight } from 'lucide-react'
 import { boundFor } from '../data/bounds'
 import type { Vertex } from '../math/cycles'
-import { formatVertices } from '../sat/encoding'
+import { downloadText, formatVertices } from '../sat/encoding'
 import { count, Modal, Power } from './common'
 import ImportSet from './ImportSet'
 
-const issues = 'https://github.com/nathanielitty/shannon-capacity-visualization/issues/new'
-function issue(title: string, body: string) {
-  return issues + '?' + new URLSearchParams({ title, body })
-}
-
 type Submission = { n: number; d: number; vertices: Vertex[] }
-
-function Submit({ n, d, vertices }: Submission) {
-  const [link, setLink] = useState('')
-  const size = vertices.length
-  const text = size < 500 ? formatVertices(vertices) : ''
-  // Keep the issue URL short enough for a normal browser navigation.
-  const inline = !!text && encodeURIComponent(text).length < 1400
-  const valid =
-    inline || (URL.canParse(link) && new URL(link).protocol === 'https:' && link.length < 1000)
-  const body = `C${n}, strong power ${d}. I found an independent set of size ${size}.
-
-Full independent set
-${inline ? '~~~\n' + text + '~~~' : link}
-
-Source and attribution
-`
-  return (
-    <div className="usage">
-      <p>
-        Verified {count(size)} codewords in <Power n={n} d={d} />. The current set has{' '}
-        {count(boundFor(n, d).size)}.
-      </p>
-      {!inline && (
-        <label>
-          Public HTTPS link to the complete coordinate file
-          <input
-            className="field"
-            type="url"
-            required
-            value={link}
-            onChange={(e) => setLink(e.target.value.trim())}
-          />
-        </label>
-      )}
-      <p>
-        The public GitHub issue will include {inline ? 'your codewords' : 'your file link'}. Add the
-        source and review the issue before posting.
-      </p>
-      {valid && (
-        <a
-          className="btn primary"
-          href={issue(`C${n} power ${d} — ${size} codewords`, body)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Review on GitHub <ArrowUpRight />
-        </a>
-      )}
-    </div>
-  )
-}
 
 export default function SetChecker({
   n,
@@ -78,16 +21,43 @@ export default function SetChecker({
   close: () => void
 }) {
   const [checked, setChecked] = useState<Submission>()
+  const [checking, setChecking] = useState(!update)
   return (
-    <Modal title={update ? 'Suggest an update' : 'Independent set checker'} close={close}>
+    <Modal title={update || checked ? 'Send an update' : 'Independent set checker'} close={close}>
+      {(update || checked) && (
+        <div className="submission">
+          <p>
+            Email <strong>nathanielitty [at] gmail [dot] com</strong> with the source and how you’d
+            like to be credited.
+          </p>
+          <p>
+            I only list a higher bound after checking a complete independent set of that size.
+            Attach the codewords or link to the full file.
+          </p>
+        </div>
+      )}
       {checked ? (
-        <Submit {...checked} />
-      ) : (
+        <div className="usage">
+          <p>
+            Your {count(checked.vertices.length)} codewords in <Power {...checked} /> form an
+            independent set. The listed set has {count(boundFor(checked.n, checked.d).size)}.
+          </p>
+          <button
+            className="btn"
+            onClick={() =>
+              downloadText(
+                `C${checked.n}-${checked.d}-${checked.vertices.length}.txt`,
+                formatVertices(checked.vertices),
+              )
+            }
+          >
+            Download checked set
+          </button>
+        </div>
+      ) : checking ? (
         <>
           <p className="dialog-note">
-            {update
-              ? 'We accept a higher bound only after verifying a complete independent set of that size. Check your set before opening a GitHub issue.'
-              : 'The checker runs locally in your browser.'}
+            The checker runs in your browser. Your file stays on this device.
           </p>
           <ImportSet
             n={n}
@@ -96,25 +66,12 @@ export default function SetChecker({
             suggest={(n, d, vertices) => setChecked({ n, d, vertices })}
           />
         </>
-      )}
-      {update && (
-        <p className="dialog-note">
-          <a href={issues + '?template=large-set.yml'} target="_blank" rel="noreferrer">
-            Link a set over the browser limit
-          </a>{' '}
-          or{' '}
-          <a
-            target="_blank"
-            rel="noreferrer"
-            href={issue(
-              'Reference or data correction',
-              'Entry and suggested correction\n\nSource\n',
-            )}
-          >
-            report a correction on GitHub
-          </a>
-          .
-        </p>
+      ) : (
+        <div className="usage">
+          <button className="btn" onClick={() => setChecking(true)}>
+            Check a set
+          </button>
+        </div>
       )}
     </Modal>
   )

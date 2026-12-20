@@ -43,13 +43,9 @@ Place a box $B(x)=\prod_i \{x_i,(x_i+1)\bmod n\}$ at each word $x$. Two boxes sh
 
 In Table, each box that meets the section contributes four cells with the same number. The numbering starts at 1 in each section, with local origins first. For instance, in plane 0 of the 33-word example, box 9 is the word $(5,6,6)$. Its four cells lie in rows 6 and 0, in columns 5 and 6. Select it and switch to Graph to see its origin in layer 6.
 
-## What other views leave out
-
-Pair counts group the full set of words by the values in two positions. For example, the sets $\{000,002\}$ and $\{000,001\}$ give identical counts for their first two positions. Only the first set is independent.
-
 ## Comparing constructions
 
-Concatenating every word in one independent set with every word in another gives a **product**. Two distinct concatenations differ in at least one block, and that block separates them. For $C_7$, the power-7 example pairs 367 words of length five with 10 words of length two. Pairing the 367-word set with itself gives 134,689 words. [Itty, Rosin, Carstensen and Reichman](https://arxiv.org/abs/2607.21517) modified that product to fit **64 more words**.
+Concatenating every word in one independent set with every word in another gives a **product**. Two distinct concatenations differ in at least one block, and that block separates them. For $C_7$, pairing 367 words of length five with 10 words of length two gives 3,670 words. The [construction script](../scripts/build_c7_products.py) applies [Buys, Polak and Zuiddam’s product theorem](https://arxiv.org/abs/2607.29681) with eight pairs in the first factor and two in the second. This gains $8 \times 2=16$ words. Pairing the 367-word set with itself gives 134,689 words. [Itty, Rosin, Carstensen and Reichman](https://arxiv.org/abs/2607.21517) modified that product to fit **64 more words**.
 
 These examples come from the [catalog](../src/data/catalog.ts). Each decimal is a rounded estimate of $m^{1/d}$. The table lists selected examples without claiming current records. [Later work on the seven-cycle](https://teorth.github.io/optimizationproblems/constants/9a.html) has improved the bound further.
 
@@ -57,12 +53,19 @@ These examples come from the [catalog](../src/data/catalog.ts). Each decimal is 
 | -------- | ----: | --------: | -------: | ------------------------------------------------------------- |
 | $C_7$    |     5 |       367 | 3.257866 | [Polak and Schrijver](https://arxiv.org/abs/1808.07438)       |
 | $C_7$    |     6 |     1,120 | 3.222575 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
-| $C_7$    |     7 |     3,670 | 3.230264 | Product of powers 5 and 2                                     |
+| $C_7$    |     7 |     3,686 | 3.232272 | [Augmented product](../scripts/build_c7_products.py)          |
 | $C_7$    |    10 |   134,753 | 3.258021 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
-| $C_{11}$ |     6 |    21,909 | 5.289774 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
+| $C_{11}$ |     6 |    21,913 | 5.289935 | [Six products](../scripts/build_c11_products.py)              |
+| $C_{11}$ |     9 | 3,245,680 | 5.290277 | [Sixteen products](../src/data/eleven.json)                   |
 | $C_{13}$ |     6 |    62,530 | 6.300109 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
 | $C_{15}$ |     4 |     2,842 | 7.301398 | [de Boer, Buys and Zuiddam](https://arxiv.org/abs/2404.16763) |
 | $C_{15}$ |     8 | 8,076,974 | 7.301399 | [Itty et al.](https://arxiv.org/abs/2607.21517v2)             |
+
+## Checking the ninth power of the 11-cycle
+
+The [certificate](../src/data/eleven.json) lists eight independent sets of triples. Each row of `ninth` selects three of those sets. Taking all concatenations gives one product. Its size is the product of the three block sizes.
+
+For every pair of different rows, the [checker](../src/data/bounds.ts) finds a block position where the two lists together form an independent set with no repeated words. This separates every word of one product from every word of the other. Summing the sizes of the sixteen disjoint products gives 3,245,680. The schedules come from [Sparks’ certificate](https://github.com/zpsparks2026/falsifai-c11-shannon-capacity/blob/943623aa0a4b401e03608f02ffb0b1026673ce4c/certificate.json).
 
 ## Checking the eighth power of the 15-cycle
 

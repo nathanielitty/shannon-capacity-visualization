@@ -39,16 +39,16 @@ export default function Coordinates({ n, d, cube, neighbor, change }: Props) {
         <div className="cube-step">
           <button
             className="icon-btn"
-            aria-label="Previous occupied cube"
-            title="Previous occupied cube"
+            aria-label="Previous occupied section"
+            title="Previous occupied section"
             onClick={() => change(neighbor(cube, -1))}
           >
             <ChevronLeft />
           </button>
           <button
             className="icon-btn"
-            aria-label="Next occupied cube"
-            title="Next occupied cube"
+            aria-label="Next occupied section"
+            title="Next occupied section"
             onClick={() => change(next)}
           >
             <ChevronRight />

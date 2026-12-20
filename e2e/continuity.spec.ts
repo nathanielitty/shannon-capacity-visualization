@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const tab = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 
-test('keeps the layer and inspected vertex on return from Bounds', async ({ page }) => {
+test('keeps the layer and inspected vertex on return from Shannon capacity', async ({ page }) => {
   await page.goto('/?graph=7-3')
   await button(page, 'Layer 0, 3 words').click()
   await button(page, 'Inspect vertex (5, 0, 0)').click()
@@ -11,7 +11,7 @@ test('keeps the layer and inspected vertex on return from Bounds', async ({ page
   await expect(inspector).toContainText('(5, 6, 6)')
   await expect(page.locator('.layer-choice circle.touching')).toHaveCount(3)
   await tab(page, 'Shannon capacity').click()
-  await expect(page.locator('.rates tbody tr').nth(1)).toContainText('134,753')
+  await expect(page.getByRole('heading', { name: 'Shannon capacity' })).toBeVisible()
   await page.goBack()
   await expect(inspector).toContainText('(5, 6, 6)')
   await expect(button(page, 'Layer 0, 3 words')).toHaveAttribute('aria-pressed', 'true')
@@ -22,8 +22,8 @@ test('restores the correct catalog entry while traversing history', async ({ pag
   await page.goto('/?graph=7-5')
   await expect(page.locator('.set-size strong')).toHaveText('367')
   await tab(page, 'Shannon capacity').click()
-  await page.getByRole('link', { name: /C7 lower bound/ }).click()
-  await expect(page.getByRole('dialog')).toContainText('134,753 codewords')
+  await page.getByRole('link', { name: /C5 lower bound/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('5 codewords')
   await page.goBack()
   await expect(page.locator('.capacity')).toBeVisible()
   await page.goBack()
@@ -33,24 +33,20 @@ test('restores the correct catalog entry while traversing history', async ({ pag
   await expect(page.locator('.capacity')).toBeVisible()
 })
 
-test('uses matching bottom-left origins in graph and pair counts', async ({ page }) => {
-  await page.goto('/?graph=7-5')
-  await button(page, 'Pair counts').click()
-  const cells = page.locator('.pair-view .matrix-row')
-  await expect(cells.first().locator('span')).toHaveText('6')
-  await expect(cells.last().locator('span')).toHaveText('0')
-  const first = cells.first().locator('button').first()
-  await first.press('ArrowUp')
-  const bottomLeft = cells.last().locator('button').first()
+test('uses matching bottom-left origins in graph and table', async ({ page }) => {
+  await page.goto('/?graph=5-2')
+  await button(page, 'Table').click()
+  const cells = page.locator('.cell-targets button')
+  await cells.first().press('ArrowUp')
+  const bottomLeft = cells.nth(20)
   await expect(bottomLeft).toBeFocused()
   await bottomLeft.press('End')
-  await expect(cells.last().locator('button').last()).toBeFocused()
+  await expect(cells.last()).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(bottomLeft).toBeFocused()
   await bottomLeft.press('Enter')
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.vertex-list button')).toHaveCount(8)
-  await dialog.locator('.vertex-list button').first().click()
+  await expect(page.locator('.inspector')).toContainText('(0, 0)')
+  await button(page, 'Graph').click()
   await expect(page.locator('.paper-vertices button.tracked')).toHaveAttribute(
     'data-coordinates',
     '00',

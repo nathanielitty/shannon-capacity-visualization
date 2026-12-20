@@ -23,27 +23,18 @@ test('matches the five-cycle figure and follows a split square back to Graph', a
 test('keeps a carried box in the same cut until Graph locates its full origin', async ({
   page,
 }) => {
-  await page.goto('/#explorer')
-  await expect(page.locator('.view-tools button')).toHaveText([
-    'Graph',
-    'Table',
-    'Packing',
-    'Cube',
-    'Pair counts',
-  ])
+  await page.goto('/?graph=7-5')
+  await expect(page.locator('.view-tools button')).toHaveText(['Graph', 'Table'])
   await button(page, 'Table').click()
   await expect(page.locator('.display-options')).toHaveCount(0)
   await expect(page.locator('.cell-targets [data-kind="start"]')).toHaveCount(8)
   await expect(page.locator('.cell-targets [data-kind="carry"]')).toHaveCount(28)
-  const word = '(2, 0, 6, 6, 2, 0, 0)'
+  const word = '(2, 0, 6, 6, 2)'
   const box = button(page, 'Box 9, ' + word + ', from another plane')
   await expect(box).toHaveCount(4)
   await box.first().click()
   await expect(page.locator('.inspector')).toContainText(word)
-  await button(page, 'Packing').click()
   await expect(button(page, 'Plane 0, 2 origins')).toHaveAttribute('aria-pressed', 'true')
-  await expect(button(page, 'Inspect box ' + word)).toHaveCount(4)
-  await button(page, 'Table').click()
   await expect(page.locator('.cell-targets .tracked')).toHaveText(['9', '9', '9', '9'])
   await expect(page.getByLabel('Coordinate 4')).toHaveValue('0')
   await expect(page.getByLabel('Coordinate 5')).toHaveValue('3')

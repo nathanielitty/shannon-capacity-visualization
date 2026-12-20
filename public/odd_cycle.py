@@ -12,11 +12,19 @@ use neighbors() directly, as even the edge list can be very large.
 import argparse
 import csv
 from itertools import product
+from operator import index as integer
 import sys
 
 
 def neighbors(n, word):
     """Yield the zero-based IDs of all neighbors of a word, excluding itself."""
+    n = integer(n)
+    if n < 3 or n % 2 == 0:
+        raise ValueError("n must be odd and at least 3")
+    # product() yields tuples. Compare like with like even for list inputs.
+    word = tuple(map(integer, word))
+    if not word or any(x < 0 or x >= n for x in word):
+        raise ValueError("expected a nonempty word with symbols from 0 through n-1")
     choices = [((x - 1) % n, x, (x + 1) % n) for x in word]
     for other in product(*choices):
         if other != word:

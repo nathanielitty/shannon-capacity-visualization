@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 
-// The graph orders its buttons from the bottom row up. Packing and the
-// frequency matrix use top-down DOM order. Arrow keys follow the picture.
+// The graph orders its buttons from the bottom row up. The numbered
+// table uses top-down DOM order. Arrow keys follow the picture.
 export function moveOnGrid(
   event: KeyboardEvent<HTMLButtonElement>,
   index: number,

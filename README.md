@@ -2,14 +2,14 @@
 
 Look up an independent set for every odd cycle from $C_5$ through $C_{15}$ at powers 1 through 10. The site compares the constructions in this collection and their products. Newer results may exist, and references may be incomplete. Check the linked sources before citing a bound.
 
-![Independent sets lookup for the third strong power of the seven-cycle](docs/lookup.png)
+![Independent sets lookup for the seventh strong power of the seven-cycle](docs/lookup.png)
 
 ## Finding a set
 
-- Choose **Cycle length** and **Strong power**, or use **All lower bounds** to pick a table entry. The preview highlights codewords on a coordinate grid. Above power three it fixes the remaining coordinates to a single slice.
+- Choose **Cycle length** and **Strong power**, or use **All lower bounds** to pick a table entry. The default is the seventh power of the seven-cycle. Select a highlighted vertex to read its coordinates.
 - **View** opens the actual codewords. TXT files contain one word per line. Above 150,000 words, the viewer reads one page at a time and a self-contained Python download prints the complete set. Redirect output to a file on a disk with enough free space.
-- **Shannon capacity** compares the best rates in this collection. Select the lower bound or codeword count to open the set that gives it.
-- **Explorer** keeps the graph, numbered table, packing, cube and pair counts. Its Polak and Schrijver shortcuts open the 367-word fifth power and the 3,670-word seventh-power product. Explorer draws the graph alone for sets above 150,000 words.
+- **Shannon capacity** links reported bounds to the constructions that give them. The last column lists the highest rate among the sets checked here at powers 1 through 10. Select a rate to open its codewords.
+- **Graph** and **Table** show the same section. The expand icon opens the full Explorer for sets up to 150,000 words. Larger products still support both views, paging and a complete download as a Python generator.
 
 ## Graph files
 
@@ -32,25 +32,23 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. The app runs in the browser. It needs no server-side solver or API key. Checks run locally. Opening a public GitHub issue draft shares the included coordinates or file link with GitHub. Download edits before switching graphs or refreshing.
+Open the local URL printed by Vite. The app runs in the browser. It needs no server-side solver or API key. Checks run locally. Download edits before switching graphs or refreshing.
 
 ## Three things to try in Explorer
 
 1. **Follow a square across a boundary.** Open the five-cycle at power two. In Graph, select 34. The four cells labeled 5 light up in two pieces, one at the top and one at the bottom. The graph and numbering follow [Mathew and Östergård, Figure 1](https://arxiv.org/pdf/1504.01472#page=3). Use the arrow keys to follow coordinates across either boundary and Enter to inspect a vertex.
-2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Packing to see the box from (5, 6, 6) wrap into plane 0. Switch to Cube to see all 33 words together.
+2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Table to see the box from (5, 6, 6) wrap into plane 0.
 3. **Prove a maximum.** From Explorer, open Verify and choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
 
 ## Choosing a view
 
-Graph opens first for every power from two onward. At power two, each numbered square corresponds to a highlighted vertex. At higher powers the graph shows one layer at a time, starting with a layer that contains the most words. The layer table groups the pairs $(x_1,x_2)$ by $x_3$. Above power three, choose the remaining coordinates directly or step through occupied cubes with the arrows.
+Graph opens first. At power one, Graph shows the cycle and Table marks the two cells covered by each selected vertex. At power two, each numbered square corresponds to a highlighted vertex. At higher powers the graph shows one layer at a time, starting with a layer that contains the most words. The layer table groups the pairs $(x_1,x_2)$ by $x_3$. Above power three, choose the remaining coordinates directly or step through occupied sections with the arrows.
 
-Table and Packing show the same cross section. Table gives each box a number that repeats in four cells, even across opposite edges. Above power two, bold red numbers mark boxes that start in this section. Italic numbers mark boxes that extend into it. Numbers restart in each section. Select a number and switch to Graph to find the word at its origin. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
+From power two onward, Table gives each box a number that repeats in four cells, even across opposite edges. Above power two, bold red numbers mark boxes that start in this section. Italic numbers mark boxes that extend into it. Numbers restart in each section. Select a number and switch to Graph to find the word at its origin. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
 
-The inspector checks a word against the entire set. Within the visible cube, an underline in the layer table marks a conflicting pair. Use the arrow keys to move across Graph, Table, Packing and Pair counts. Each wraps at the edges.
+The Explorer checks a word against the entire set. An underline in the layer table marks a conflicting pair. Use the arrow keys to move across a grid. They wrap at the edges.
 
-In Pair counts, pick two positions in the 134,753-word example. Select a cell to list matching words, then choose a word to locate it on the graph. Counts cover the whole set and omit the other coordinates. The bottom-left cell has both coordinates equal to zero.
-
-Cube shows three varying coordinates. You can drag to rotate or use the arrow keys, + and − to zoom, and [ and ] to step through the vertices.
+![Graph and layer controls in the seven-cycle Explorer](docs/explorer.png)
 
 ## Check a set or suggest an update
 
@@ -66,7 +64,7 @@ Choose **Check a set**, set the cycle length and power, then paste one vertex pe
 
 The checker rejects duplicates, out-of-range coordinates and adjacent pairs. A valid set of size $m$ in power $d$ gives the lower bound $m^{1/d}$ on Shannon capacity. **Verified** means the set is independent. The [mathematical notes](docs/mathematics.md) explain why proving optimality takes another argument.
 
-Choose **Suggest an update** to report corrections or propose a higher bound. The browser offers a lower-bound draft only if the set is independent and exceeds the listed size. Small sets go into the draft directly. For larger ones, include a public link to all coordinates. Sets over the browser limits use the [large set issue form](.github/ISSUE_TEMPLATE/large-set.yml) for manual review. The form becomes available on GitHub once it reaches the default branch.
+Choose **let me know** at the foot of either page to find the contact address. Email the complete set or a link to it, the cycle and power, and the source. For a checked set that improves the listed size, **Suggest this bound** prepares a text file to attach. The checker never transmits the coordinates.
 
 Maintainers should accept a new bound only after obtaining the full set, checking the claimed size, verifying independence and confirming its provenance. The website never publishes submissions automatically.
 
@@ -82,7 +80,7 @@ The solver checks available witnesses and simple bounds before searching. It can
 
 ## Development
 
-React and TypeScript manage the interface. The [graph and packing views](src/scene) use SVG and keyboard-accessible HTML controls. Canvas handles the interactive three-dimensional views. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle catalog loading, witness checks, SAT searches and DIMACS generation. Cancelling a task terminates its worker.
+React and TypeScript manage the interface. The [Graph and Table views](src/scene) use SVG and keyboard-accessible HTML controls. Graph edges come from modular adjacency, independently of screen positions. Web Workers handle catalog loading, witness checks, SAT searches and DIMACS generation. Cancelling a task terminates its worker.
 
 ```sh
 npm run lint
@@ -103,5 +101,14 @@ The [Cloudflare headers](public/_headers) allow the inline theme script in [inde
 After deployment, check that `/robots.txt` and `/.well-known/security.txt` return plain text. Confirm the [private reporting link](SECURITY.md) works before renewing the [security contact](public/.well-known/security.txt) each year.
 
 ## Research and data
+
+The [capacity reports](src/data/reports.ts) are a snapshot from 20 December 2026. The site separates reported results from local sets and flags provisional claims. The linked sources describe the evidence and any limitations. A finite list cannot guarantee that a newer construction has not appeared.
+
+The [mathematical notes](docs/mathematics.md) cover the product constructions. To rebuild the C₇ and C₁₁ coordinate files from their public inputs, run these commands at the repository root with Python 3.10 or later. Both scripts check independence before writing.
+
+```sh
+python3 scripts/build_c7_products.py --output /tmp/odd-cycle-sets
+python3 scripts/build_c11_products.py --output /tmp/odd-cycle-sets
+```
 
 The catalog includes constructions from Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman, [Improved lower bounds for the Shannon capacity of odd cycles](https://arxiv.org/abs/2607.21517). The 33- and 108-word examples use [Artem Oktiabrev’s data](https://doi.org/10.5281/zenodo.22979509) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [data credits](public/constructions/credits.txt) for the full provenance and format changes. The [mathematical notes](docs/mathematics.md) explain how to verify the compressed eighth-power construction for the 15-cycle.

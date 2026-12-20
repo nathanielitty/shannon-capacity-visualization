@@ -9,17 +9,22 @@ import { moveOnGrid } from './gridNavigation'
 import { paperEdges } from './paperEdges'
 import './paperGraph.css'
 
-interface Props {
+type Props = {
   n: number
   groups: Map<number, Vertex[]>
   fixed: Vertex
   selected?: Vertex
   select: (word: Vertex) => void
-  changeSlice: (id: number) => void
-  openExample: () => void
   showEdges: boolean
-  toggleEdges: () => void
-}
+} & (
+  | { compact: true }
+  | {
+      compact?: false
+      changeSlice: (id: number) => void
+      openExample: () => void
+      toggleEdges: () => void
+    }
+)
 
 // The paper uses mathematical axes. Both diagrams place 00 at bottom left.
 // IDs within this figure are y*n+x, distinct from the SAT numbering.
@@ -31,7 +36,10 @@ function WordLayers({
   fixed,
   changeSlice,
   selected,
-}: Pick<Props, 'n' | 'groups' | 'fixed' | 'changeSlice' | 'selected'>) {
+}: Pick<
+  Extract<Props, { compact?: false }>,
+  'n' | 'groups' | 'fixed' | 'changeSlice' | 'selected'
+>) {
   const layerList = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const list = layerList.current
@@ -114,17 +122,8 @@ function WordLayers({
   )
 }
 
-export default function PaperGraph({
-  n,
-  groups,
-  fixed,
-  selected,
-  select,
-  changeSlice,
-  openExample,
-  showEdges,
-  toggleEdges,
-}: Props) {
+export default function PaperGraph(props: Props) {
+  const { n, groups, fixed, selected, select, showEdges } = props
   const words = useMemo(() => groups.get(indexOf(fixed, n)) ?? [], [groups, fixed, n])
   // Only a square has a one-to-one correspondence between the graph
   // and the numbered packing in Figure 1.
@@ -210,115 +209,119 @@ export default function PaperGraph({
             })}
           </div>
         </div>
-        <div className="graph-companion">
-          {!packing ? (
-            <WordLayers
-              selected={selected}
-              groups={groups}
-              n={n}
-              fixed={fixed}
-              changeSlice={(z) => {
-                setPointer(undefined)
-                changeSlice(z)
-              }}
-            />
-          ) : (
-            <div className="numbered">
-              <h3>Square packing</h3>
-              <div
-                className={'paper-table square-grid' + (n >= 11 ? ' dense' : '')}
-                role="group"
-                aria-label="Numbered squares"
-                onBlur={() => setPointer(undefined)}
-              >
-                {ids.map((id) => {
-                  const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
-                  const tile = packing.cells[cell]
-                  if (!tile) return <span key={id} />
-                  const { word, rank } = tile
-                  const owner = cellId(word, n)
-                  return (
-                    <button
-                      key={id}
-                      className={owner === active ? 'tracked' : undefined}
-                      data-join-right={cell % n === word[0] || undefined}
-                      data-join-below={Math.floor(cell / n) !== word[1] || undefined}
-                      tabIndex={cell === owner ? 0 : -1}
-                      aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
-                      onPointerMove={(e) => {
-                        if (e.pointerType !== 'touch') setPointer(owner)
-                      }}
-                      onPointerLeave={() => setPointer(undefined)}
-                      onFocus={(e) => {
-                        if (e.target.matches(':focus-visible')) setPointer(owner)
-                      }}
-                      onClick={() => select(word)}
-                    >
-                      {rank}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="square-caption" aria-live="polite">
-                {active !== undefined ? (
-                  <>
-                    <b>{vertexLabel(tuple(active))}</b>{' '}
-                    {number ? ' · Square ' + number : ' · Outside set'}
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {words.length} {words.length === 1 ? 'square' : 'squares'}
-                    </span>
-                    <span>{n * n - 4 * words.length} empty cells</span>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="figure-line">
-        <div className="legend">
-          <span>
-            <i className="dot filled" />
-            {fixed.length ? (
-              <>
-                <i className="math">
-                  x<sub>3</sub> = {fixed[0]}
-                </i>{' '}
-                · {words.length} {words.length === 1 ? 'word' : 'words'}
-              </>
+        {!props.compact && (
+          <div className="graph-companion">
+            {!packing ? (
+              <WordLayers
+                selected={selected}
+                groups={groups}
+                n={n}
+                fixed={fixed}
+                changeSlice={(z) => {
+                  setPointer(undefined)
+                  props.changeSlice(z)
+                }}
+              />
             ) : (
-              words.length + ' in the set'
-            )}
-          </span>
-          <span>
-            <i className="dot hollow" />
-            Other vertices
-          </span>
-        </div>
-        <button
-          className="toggle edge-toggle"
-          role="switch"
-          aria-checked={showEdges}
-          onClick={toggleEdges}
-        >
-          Show edges <i />
-        </button>
-        {packing && (
-          <div className="paper-reference">
-            <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
-              Mathew &amp; Östergård, Fig. 1 <ExternalLink />
-            </a>
-            {n !== 5 && (
-              <button className="link-btn" onClick={openExample}>
-                Open <Power n={5} d={2} />
-              </button>
+              <div className="numbered">
+                <h3>Square packing</h3>
+                <div
+                  className={'paper-table square-grid' + (n >= 11 ? ' dense' : '')}
+                  role="group"
+                  aria-label="Numbered squares"
+                  onBlur={() => setPointer(undefined)}
+                >
+                  {ids.map((id) => {
+                    const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
+                    const tile = packing.cells[cell]
+                    if (!tile) return <span key={id} />
+                    const { word, rank } = tile
+                    const owner = cellId(word, n)
+                    return (
+                      <button
+                        key={id}
+                        className={owner === active ? 'tracked' : undefined}
+                        data-join-right={cell % n === word[0] || undefined}
+                        data-join-below={Math.floor(cell / n) !== word[1] || undefined}
+                        tabIndex={cell === owner ? 0 : -1}
+                        aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
+                        onPointerMove={(e) => {
+                          if (e.pointerType !== 'touch') setPointer(owner)
+                        }}
+                        onPointerLeave={() => setPointer(undefined)}
+                        onFocus={(e) => {
+                          if (e.target.matches(':focus-visible')) setPointer(owner)
+                        }}
+                        onClick={() => select(word)}
+                      >
+                        {rank}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="square-caption" aria-live="polite">
+                  {active !== undefined ? (
+                    <>
+                      <b>{vertexLabel(tuple(active))}</b>{' '}
+                      {number ? ' · Square ' + number : ' · Outside set'}
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {words.length} {words.length === 1 ? 'square' : 'squares'}
+                      </span>
+                      <span>{n * n - 4 * words.length} empty cells</span>
+                    </>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         )}
       </div>
+      {!props.compact && (
+        <div className="figure-line">
+          <div className="legend">
+            <span>
+              <i className="dot filled" />
+              {fixed.length ? (
+                <>
+                  <i className="math">
+                    x<sub>3</sub> = {fixed[0]}
+                  </i>{' '}
+                  · {words.length} {words.length === 1 ? 'word' : 'words'}
+                </>
+              ) : (
+                words.length + ' in the set'
+              )}
+            </span>
+            <span>
+              <i className="dot hollow" />
+              Other vertices
+            </span>
+          </div>
+          <button
+            className="toggle edge-toggle"
+            role="switch"
+            aria-checked={showEdges}
+            onClick={props.toggleEdges}
+          >
+            Show edges <i />
+          </button>
+          {packing && (
+            <div className="paper-reference">
+              <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
+                Mathew &amp; Östergård, Fig. 1 <ExternalLink />
+              </a>
+              {n !== 5 && (
+                <button className="link-btn" onClick={props.openExample}>
+                  Open <Power n={5} d={2} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </>
   )
 }

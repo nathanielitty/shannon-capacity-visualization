@@ -1,5 +1,13 @@
-import { catalog, fifteenEighth, fifteenBase, fifteenExtra, type Construction } from './catalog'
-import { compareRates, type Vertex } from '../math/cycles'
+import {
+  catalog,
+  elevenNinth,
+  fifteenEighth,
+  fifteenBase,
+  fifteenExtra,
+  type Construction,
+} from './catalog'
+import eleven from './eleven.json'
+import { compareRates, verify, type Vertex } from '../math/cycles'
 import { verifiedVertices } from './verified'
 import { indexOf } from '../scene/geometry'
 
@@ -17,7 +25,9 @@ export interface Bound {
 // Every product splits into a first block and a shorter, independent suffix.
 // Prefer the direct witness on ties, then the longest first block.
 function forCycle(n: number) {
-  const entries = [...catalog, fifteenEighth].filter((c) => c.n === n).sort((a, b) => b.d - a.d)
+  const entries = [...catalog, elevenNinth, fifteenEighth]
+    .filter((c) => c.n === n)
+    .sort((a, b) => b.d - a.d)
   const best: Bound[] = []
   for (const d of powers) {
     let winner: Bound | undefined
@@ -68,6 +78,24 @@ export function wordSet(...products: Vertex[][][]) {
 }
 export type WordSet = ReturnType<typeof wordSet>
 
+// Each entry in a row selects a set of triples from C11³. Two products
+// are disjoint and mutually nonadjacent iff some position has two blocks
+// whose concatenated lists form an independent set without duplicates.
+export function elevenProducts(blocks: Vertex[][], rows: number[][], power: 6 | 9) {
+  if (blocks.some((block) => !block.length || !verify(block, 11, 3).valid))
+    throw new Error('Invalid C11 block.')
+  const separate = blocks.map((a) => blocks.map((b) => verify([...a, ...b], 11, 3).valid))
+  return rows.map((row, i) => {
+    if (row.length * 3 !== power || row.some((id) => !Number.isInteger(id) || !blocks[id]))
+      throw new Error('Invalid C11 product.')
+    for (let j = 0; j < i; j++) {
+      if (!row.some((id, k) => separate[id][rows[j][k]]))
+        throw new Error('Conflicting C11 products.')
+    }
+    return row.map((id) => blocks[id])
+  })
+}
+
 // A word conflicts with B × B (or duplicates a member) exactly when both
 // halves belong to the closed neighborhood of B. Mark that neighborhood
 // in just 15^4 bytes. B and the additional rows are checked separately.
@@ -94,22 +122,21 @@ export async function loadBound(bound: Bound, signal: AbortSignal, load = verifi
     if (!loaded.has(part)) loaded.set(part, load(part, signal))
     return loaded.get(part)!
   }
-  // With powers capped at ten, a product can contain at most one power-eight block.
-  const i = bound.parts.indexOf(fifteenEighth)
-  const inputs = bound.parts.flatMap((part) =>
-    part === fifteenEighth ? [fifteenBase, fifteenExtra] : [part],
-  )
-  const blocks = await Promise.all(inputs.map(fetchPart))
+  async function expand(part: Construction) {
+    if (part === elevenNinth) return elevenProducts(eleven.blocks, eleven.ninth, 9)
+    if (part === fifteenEighth) {
+      const [base, extra] = await Promise.all([fetchPart(fifteenBase), fetchPart(fifteenExtra)])
+      checkAugmentation(base, extra)
+      return [[base, base], [extra]]
+    }
+    return [[await fetchPart(part)]]
+  }
+  const factors = await Promise.all(bound.parts.map(expand))
   signal.throwIfAborted()
-  const products = [blocks]
-  if (i !== -1) {
-    const left = blocks.slice(0, i),
-      right = blocks.slice(i + 2)
-    const base = blocks[i],
-      extra = blocks[i + 1]
-    checkAugmentation(base, extra)
-    products[0] = [...left, base, base, ...right]
-    products.push([...left, extra, ...right])
+  // Distribute products over the disjoint unions in the compact witnesses.
+  let products: Vertex[][][] = [[]]
+  for (const factor of factors) {
+    products = products.flatMap((prefix) => factor.map((suffix) => [...prefix, ...suffix]))
   }
   const words = wordSet(...products)
   if (words.size !== bound.size) throw new Error('Incorrect construction size.')

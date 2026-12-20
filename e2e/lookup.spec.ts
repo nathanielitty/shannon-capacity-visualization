@@ -17,7 +17,26 @@ test('looks up a power, downloads a checked witness and exports an identical mat
 }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Independent sets')
-  await expect(page.locator('.preview-word')).toHaveCount(33)
+  await expect(page.locator('.bound-formula')).toContainText('≥ 3,686')
+  await expect(page.getByLabel('Strong power')).toHaveValue('7')
+  await expect(page.locator('.figure-tools button')).toHaveText(['Graph', 'Table'])
+  await expect(page.locator('.paper-vertices button')).toHaveCount(49)
+  await expect(page.locator('.paper-vertices .member')).toHaveCount(3)
+  const caption = page.locator('.layer-stepper span')
+  const start = await caption.innerText()
+  await button(page, 'Next occupied layer').click()
+  await expect(caption).not.toHaveText(start)
+  await button(page, 'Previous occupied layer').click()
+  await expect(caption).toHaveText(start)
+  await button(page, 'Table').click()
+  const carried = page.locator('[data-kind=carry]').first()
+  const coordinates = (await carried.getAttribute('aria-label'))!.match(/\(.*\)/)![0]
+  await carried.click()
+  await button(page, 'Graph').click()
+  await expect(page.locator('.paper-vertices .member.tracked')).toHaveAttribute(
+    'aria-label',
+    'Inspect vertex ' + coordinates + ', in set',
+  )
   await expect(page.locator('.disclaimer')).toContainText('outdated')
   await page.getByLabel('Cycle length').selectOption('5')
   await page.getByLabel('Strong power').selectOption('2')
@@ -48,11 +67,21 @@ test('looks up a power, downloads a checked witness and exports an identical mat
 test('opens each capacity bound at its attaining set', async ({ page }) => {
   await page.goto('/#bounds')
   await expect(page.locator('.rates tbody tr')).toHaveCount(6)
+  await expect(page.locator('.rates .rate[target=_blank]')).toHaveText([
+    '> 3.25885212713563806',
+    '> 5.295569594446965',
+    '> 6.302945035465874',
+    '> 7.301635537805812',
+  ])
+  await expect(page.locator('.rates tbody tr').nth(1)).toContainText('Provisional')
+  await button(page, 'let me know').click()
+  await expect(page.getByRole('dialog')).toContainText('nathanielitty [at] gmail [dot] com')
+  await page.keyboard.press('Escape')
   for (const [n, d, size] of [
     [5, 2, 5],
     [7, 10, 134753],
     [9, 3, 81],
-    [11, 6, 21909],
+    [11, 9, 3245680],
     [13, 6, 62530],
     [15, 8, 8076974],
   ]) {
@@ -68,7 +97,7 @@ test('opens each capacity bound at its attaining set', async ({ page }) => {
 })
 
 test('checks pasted words locally, catches bad rows and clears stale results', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?graph=7-3#sets')
   await button(page, 'Check a set').click()
   const dialog = page.getByRole('dialog')
   const text = dialog.getByRole('textbox', { name: 'Codewords' })
@@ -102,13 +131,12 @@ test('checks pasted words locally, catches bad rows and clears stale results', a
 
 test('the update flow checks uploads and offers no submission for a tie', async ({ page }) => {
   await page.goto('/?graph=7-4#sets')
-  await button(page, 'Suggest an update').click()
+  await button(page, 'let me know').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('complete independent set')
-  await expect(dialog.getByRole('link', { name: /report a correction/ })).toHaveAttribute(
-    'href',
-    /github.com\/nathanielitty\/shannon-capacity-visualization\/issues\/new/,
-  )
+  await expect(dialog).toContainText('nathanielitty [at] gmail [dot] com')
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Check a set' }).click()
   await dialog.locator('input[type=file]').setInputFiles('public/constructions/7-4.txt')
   await button(page, 'Check independent set').click()
   await expect(dialog.getByRole('status')).toContainText('108 codewords')
@@ -123,6 +151,11 @@ test('pages through a large product, offers generator scripts and avoids dense a
   await page.goto('/?graph=15-10#sets')
   await expect(page.locator('.bound-formula')).toContainText('420,002,648')
   await expect(button(page, 'Download adjacency matrix CSV')).toHaveCount(0)
+  await expect(page.locator('.paper-vertices .member').first()).toBeVisible()
+  await button(page, 'Table').click()
+  await expect(page.locator('.cell-targets button')).toHaveCount(225)
+  await button(page, 'Next occupied layer').click()
+  await expect(page.locator('.cell-targets [data-kind=start]').first()).toBeVisible()
   await button(page, 'Use Python').click()
   await expect(page.getByRole('dialog')).toContainText('python odd_cycle.py 15 10 --matrix')
   await page.keyboard.press('Escape')
@@ -169,4 +202,20 @@ test('fits the lookup and checker on a narrow phone', async ({ page }) => {
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'Shannon capacity' }).click()
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('opens the same numbered section in Explorer and resets it when the power changes', async ({
+  page,
+}) => {
+  await page.goto('/?graph=7-3#sets')
+  await button(page, 'Next occupied layer').click()
+  await button(page, 'Table').click()
+  const cells = await page.locator('.cell-targets button').allTextContents()
+  expect(cells).toHaveLength(49)
+  await page.getByRole('link', { name: 'Open in Explorer' }).click()
+  await expect(page.locator('.view-tools button[aria-pressed=true]')).toHaveText('Table')
+  await expect(page.locator('.cell-targets button')).toHaveText(cells)
+  await button(page, 'Decrease strong power').click()
+  await expect(page).toHaveURL(/graph=7-2#explorer$/)
+  await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
 })

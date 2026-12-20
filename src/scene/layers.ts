@@ -2,7 +2,7 @@ import type { Vertex } from '../math/cycles'
 import { groupOrigins } from './packing'
 
 // Encode (x₃, x₄, …) in base n. The remainder after dropping x₃ identifies
-// the cube shared by Graph, Table, Packing and the three-dimensional views.
+// the group of nearby layers shared by Graph and Table.
 export function indexLayers(vertices: Vertex[], n: number, d: number) {
   const groups = groupOrigins(vertices, n)
   const stride = n ** Math.max(0, d - 3)
@@ -20,7 +20,7 @@ export function indexLayers(vertices: Vertex[], n: number, d: number) {
     if (better(id, first)) first = id
   }
   // Vary x₄ first so adjacent steps explore the first factor in a product
-  // construction. For instance, C₇⁷ repeats each C₇⁵ pattern ten times.
+  // construction.
   function reverseDigits(value: number) {
     let result = 0
     for (let i = 3; i < d; i++) {

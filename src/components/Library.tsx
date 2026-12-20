@@ -1,17 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import {
-  ArrowUpRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CodeXml,
-  Download,
-  Grid3X3,
-  Info,
-  List,
-  Table2,
-  CircleCheck,
-} from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import {
   bounds,
   capacities,
@@ -21,6 +9,7 @@ import {
   type Bound,
   type WordSet,
 } from '../data/bounds'
+import { reports } from '../data/reports'
 import { fifteenEighth } from '../data/catalog'
 import { adjacencyCSV, MATRIX_LIMIT } from '../math/matrix'
 import { adjacent } from '../math/cycles'
@@ -34,13 +23,20 @@ const generator = import.meta.env.BASE_URL + 'odd_cycle.py'
 const credits = import.meta.env.BASE_URL + 'constructions/credits.txt'
 const address = ({ n, d }: Bound) => `?graph=${n}-${d}#codewords`
 
-function Disclaimer() {
+type UpdateProps = { update: () => void }
+
+function Disclaimer({ update }: UpdateProps) {
   return (
     <footer className="disclaimer">
-      <Info />
       <p>
-        Bounds reflect the strongest sets in this collection. Values and references may be
-        incomplete or outdated.{' '}
+        Please{' '}
+        <button className="link-btn" onClick={update}>
+          let me know
+        </button>{' '}
+        if you find a larger independent set. Include all the codewords or a link to the file.
+      </p>
+      <p>
+        Last checked 20 December 2026. Bounds and references may be incomplete or outdated.{' '}
         <a href={credits} target="_blank" rel="noreferrer">
           Data credits
         </a>
@@ -70,68 +66,106 @@ function Source({ parts }: Bound) {
   )
 }
 
-export function Capacity() {
+export function Capacity({ update }: UpdateProps) {
   return (
     <main className="reference capacity">
       <h1>Shannon capacity</h1>
       <p>
-        A set of <i>m</i> codewords in power <i>d</i> gives a lower bound of <i>m</i>
-        <sup>1/d</sup>. Select a bound to see the set.
+        An independent set of <i>m</i> words in power <i>d</i> gives Θ(<i>C</i>
+        <sub>n</sub>) ≥ <i>m</i>
+        <sup>1/d</sup>.
       </p>
       <table className="rates">
         <thead>
           <tr>
             <th>Cycle</th>
-            <th>Lower bound</th>
-            <th>Power</th>
-            <th>Codewords</th>
-            <th>Source</th>
+            <th>Reported bound</th>
+            <th>Construction</th>
+            <th>
+              Best rate, <i>d</i> ≤ 10
+            </th>
           </tr>
         </thead>
         <tbody>
-          {capacities.map((b) => (
-            <tr key={b.n}>
-              <th scope="row">
-                <i>C</i>
-                <sub>{b.n}</sub>
-              </th>
-              <td>
-                <a
-                  href={address(b)}
-                  aria-label={`C${b.n} lower bound, view ${count(b.size)} codewords`}
-                >
-                  <span>
-                    {b.n === 5 ? (
-                      '√5'
+          {capacities.map((b) => {
+            const report = reports[b.n]
+            const construction = report ? (
+              <>
+                {report.author} · {report.power ? 'power ' + count(report.power) : 'matching'}
+              </>
+            ) : (
+              <Source {...b} />
+            )
+            return (
+              <tr key={b.n}>
+                <th scope="row">
+                  <i>C</i>
+                  <sub>{b.n}</sub>
+                </th>
+                <td>
+                  <a
+                    className="rate"
+                    href={report?.url ?? address(b)}
+                    target={report ? '_blank' : undefined}
+                    rel="noreferrer"
+                  >
+                    {report ? (
+                      '> ' + report.lower
+                    ) : b.n === 5 ? (
+                      '= √5'
                     ) : (
                       <>
-                        {count(b.size)}
+                        ≥ {count(b.size)}
                         <sup>1/{b.d}</sup>
                       </>
                     )}
-                  </span>
-                  <span>≈ {decimal(b.size ** (1 / b.d))}</span>
-                </a>
-              </td>
-              <td>{b.d}</td>
-              <td>
-                <a href={address(b)}>{count(b.size)}</a>
-              </td>
-              <td>
-                <Source {...b} />
-              </td>
-            </tr>
-          ))}
+                  </a>
+                  {report?.status && <small>{report.status}</small>}
+                  <span className="narrow-source">{construction}</span>
+                </td>
+                <td>{construction}</td>
+                <td>
+                  <a
+                    href={address(b)}
+                    aria-label={`C${b.n} lower bound, view ${count(b.size)} codewords`}
+                  >
+                    {count(b.size)}
+                    <sup>1/{b.d}</sup>
+                  </a>
+                  <small>≈ {decimal(b.size ** (1 / b.d))}</small>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       <p className="rate-note">
-        The{' '}
-        <a href="https://doi.org/10.1109/TIT.1979.1055985" target="_blank" rel="noreferrer">
-          five-cycle
+        The last column links to the sets checked here. This site does not verify external proofs.
+        For <i>C</i>
+        <sub>7</sub>, see also the{' '}
+        <a
+          href="https://github.com/math-optimization-problems/c9a-shannon-capacity-c7/tree/9094aa7458e4204f431032444358efefb14e436b/lower-bound-lean"
+          target="_blank"
+          rel="noreferrer"
+        >
+          power 700 construction
         </a>{' '}
-        has capacity exactly √5. Decimals are rounded to six places.
+        and the{' '}
+        <a
+          href="https://teorth.github.io/optimizationproblems/constants/9a.html"
+          target="_blank"
+          rel="noreferrer"
+        >
+          record history
+        </a>
+        .{' '}
+        <a href="https://doi.org/10.1109/TIT.1979.1055985" target="_blank" rel="noreferrer">
+          Lovász
+        </a>{' '}
+        proved the exact value for <i>C</i>
+        <sub>5</sub>.
       </p>
-      <Disclaimer />
+      <Disclaimer update={update} />
     </main>
   )
 }
@@ -364,19 +398,16 @@ function Matrix({ bound }: { bound: Bound }) {
 }
 
 function Resource({
-  icon,
   title,
   detail,
   children,
 }: {
-  icon: ReactNode
   title: string
   detail: ReactNode
   children: ReactNode
 }) {
   return (
     <div className="resource">
-      {icon}
       <strong>{title}</strong>
       <span className="detail">{detail}</span>
       <div className="resource-actions">{children}</div>
@@ -384,7 +415,7 @@ function Resource({
   )
 }
 
-interface LookupProps {
+interface LookupProps extends UpdateProps {
   bound: Bound
   words?: WordSet
   failed: boolean
@@ -394,7 +425,16 @@ interface LookupProps {
   choose: (n: number, d: number) => void
 }
 
-export function Lookup({ bound, words, failed, showWords, retry, choose, check }: LookupProps) {
+export function Lookup({
+  bound,
+  words,
+  failed,
+  showWords,
+  retry,
+  choose,
+  check,
+  update,
+}: LookupProps) {
   const { n, d, size } = bound
   const order = n ** d
   const feasible = order <= MATRIX_LIMIT
@@ -406,19 +446,9 @@ export function Lookup({ bound, words, failed, showWords, retry, choose, check }
   const command = `python odd_cycle.py ${n} ${d}`
   return (
     <main className="reference">
-      <div className="lookup-head">
-        <h1>Independent sets</h1>
-        <div className="lookup-actions">
-          <button className="link-btn" onClick={() => setModal('bounds')}>
-            <Table2 /> All lower bounds
-          </button>
-          <button className="btn" onClick={check}>
-            <CircleCheck /> Check a set
-          </button>
-        </div>
-      </div>
-      <section className="lookup" aria-label="Lower bound lookup">
-        <div className="lookup-fields">
+      <div className="lookup">
+        <section className="lookup-fields" aria-label="Lower bound lookup">
+          <h1>Independent sets</h1>
           <div className="lookup-params">
             <Selector label="Cycle length" value={n} options={cycles} set={(x) => choose(x, d)} />
             <Selector label="Strong power" value={d} options={powers} set={(x) => choose(n, x)} />
@@ -426,16 +456,15 @@ export function Lookup({ bound, words, failed, showWords, retry, choose, check }
           <div className="result" aria-live="polite">
             {words ? (
               <>
-                <span>Best lower bound</span>
+                <span>Best lower bound in this collection</span>
                 <div
                   className="bound-formula"
                   data-long={size >= 10_000_000 || undefined}
                   aria-label={`Independence number of C${n} power ${d} is at least ${size}`}
                 >
-                  <i>α</i>(<Power n={n} d={d} />) ≥ <strong>{count(size)}</strong>
+                  <i>α</i>(<Power n={n} d={d} />) ≥ <a href={address(bound)}>{count(size)}</a>
                 </div>
                 <div className="byline">
-                  {bound.parts.length === 1 && 'Source '}
                   <Source {...bound} />
                 </div>
               </>
@@ -450,64 +479,68 @@ export function Lookup({ bound, words, failed, showWords, retry, choose, check }
               <p role="status">Checking codewords…</p>
             )}
           </div>
-        </div>
-        {words && <Preview words={words} n={n} d={d} />}
-      </section>
-      <section className="resources" aria-label="Graph data">
-        <Resource
-          icon={<List />}
-          title="Independent set"
-          detail={words && count(size) + ' codewords'}
-        >
-          <button
-            className="link-btn"
-            aria-label="View independent set"
-            disabled={!words}
-            onClick={() => setModal('words')}
+        </section>
+        {words && <Preview key={n + '-' + d} words={words} n={n} d={d} />}
+        <section className="resources" aria-label="Graph data">
+          <Resource
+            title="Codewords"
+            detail={words && (words.vertices ? 'Plain text' : 'Python generator')}
           >
-            View
-          </button>
-          <WordDownload bound={bound} words={words} />
-        </Resource>
-        <Resource
-          icon={<Grid3X3 />}
-          title="Adjacency matrix"
-          detail={
-            feasible ? `${count(order)} × ${count(order)}` : `Over ${count(MATRIX_LIMIT)} vertices`
-          }
-        >
-          {feasible ? (
-            <>
-              <button
-                className="link-btn"
-                aria-label="View adjacency matrix"
-                onClick={() => setModal('matrix')}
-              >
-                View
-              </button>
-              <MatrixDownload {...bound} />
-            </>
-          ) : (
-            <button className="link-btn" onClick={() => setModal('python')}>
-              Use Python <ChevronRight />
+            <button
+              className="link-btn"
+              aria-label="View independent set"
+              disabled={!words}
+              onClick={() => setModal('words')}
+            >
+              View
             </button>
-          )}
-        </Resource>
-        <Resource icon={<CodeXml />} title="Graph generator" detail={<code>odd_cycle.py</code>}>
-          <button className="link-btn" onClick={() => setModal('python')}>
-            Usage
-          </button>
-          <a
-            className="btn file"
-            aria-label="Download Python graph generator"
-            href={generator}
-            download
+            <WordDownload bound={bound} words={words} />
+          </Resource>
+          <Resource
+            title="Adjacency matrix"
+            detail={feasible ? `${count(order)} × ${count(order)}` : `${count(order)} vertices`}
           >
-            <Download /> PY
-          </a>
-        </Resource>
-      </section>
-      <Disclaimer />
+            {feasible ? (
+              <>
+                <button
+                  className="link-btn"
+                  aria-label="View adjacency matrix"
+                  onClick={() => setModal('matrix')}
+                >
+                  View
+                </button>
+                <MatrixDownload {...bound} />
+              </>
+            ) : (
+              <button className="link-btn" onClick={() => setModal('python')}>
+                Use Python <ChevronRight />
+              </button>
+            )}
+          </Resource>
+          <Resource title="Graph generator" detail={<code>odd_cycle.py</code>}>
+            <button className="link-btn" onClick={() => setModal('python')}>
+              Usage
+            </button>
+            <a
+              className="btn file"
+              aria-label="Download Python graph generator"
+              href={generator}
+              download
+            >
+              <Download /> PY
+            </a>
+          </Resource>
+          <div className="lookup-actions">
+            <button className="link-btn" onClick={() => setModal('bounds')}>
+              All lower bounds
+            </button>
+            <button className="link-btn" onClick={check}>
+              Check a set
+            </button>
+          </div>
+        </section>
+      </div>
+      <Disclaimer update={update} />
       {modal === 'bounds' && (
         <Modal title="All lower bounds" close={close}>
           <AllBounds
@@ -539,19 +572,24 @@ export function Lookup({ bound, words, failed, showWords, retry, choose, check }
               </a>{' '}
               and run it with Python 3. No packages required.
             </p>
+            {!feasible && (
+              <>
+                <p>
+                  This graph has {count(order)} vertices. A full matrix takes about{' '}
+                  {(2 * order ** 2).toExponential(2)} bytes. To list just the neighbors of the
+                  all-zero vertex, run this command in the same folder.
+                </p>
+                <code>
+                  python -c "from odd_cycle import neighbors; print(*neighbors({n}, [0]*{d}))"
+                </code>
+              </>
+            )}
             <p>Undirected edges, one pair of vertex IDs per row</p>
             <code>{command} &gt; edges.csv</code>
             <p>Vertices in ID order, starting at zero</p>
             <code>{command} --vertices &gt; vertices.csv</code>
             <p>Adjacency matrix in the same order</p>
             <code>{command} --matrix &gt; matrix.csv</code>
-            {!feasible && (
-              <p>
-                This graph has {count(order)} vertices. A full matrix requires about{' '}
-                {(2 * order ** 2).toExponential(2)} bytes. For large powers, use the script’s
-                neighbors() function to query a single vertex.
-              </p>
-            )}
           </div>
         </Modal>
       )}

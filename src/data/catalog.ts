@@ -16,11 +16,23 @@ export interface Construction {
 export const references = {
   survey: { source: 'Mathew & Östergård', url: 'https://arxiv.org/abs/1504.01472' },
   itty: { source: 'Itty et al.', url: 'https://arxiv.org/abs/2607.21517' },
+  bpz: {
+    source: 'Derived from Buys, Polak & Zuiddam',
+    url: 'https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c7_products.py',
+  },
   polak: { source: 'Polak & Schrijver', url: 'https://arxiv.org/abs/1808.07438' },
   oktiabrev: { source: 'Artem Oktiabrev', url: 'https://doi.org/10.5281/zenodo.22979509' },
   boer: { source: 'de Boer et al.', url: 'https://arxiv.org/abs/2404.16763' },
   bohman: { source: 'Bohman et al.', url: 'https://doi.org/10.37236/2598' },
   baumert: { source: 'Baumert et al.', url: 'https://arxiv.org/pdf/2607.21517#page=14' },
+  sparks: {
+    source: 'Derived from Sparks',
+    url: 'https://github.com/zpsparks2026/falsifai-c11-shannon-capacity/blob/943623aa0a4b401e03608f02ffb0b1026673ce4c/certificate.json',
+  },
+  bpzMixed: {
+    source: 'Derived from Buys, Polak & Zuiddam',
+    url: 'https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c11_products.py',
+  },
 }
 
 function construction(
@@ -97,7 +109,7 @@ function thirteenCube(): Vertex[] {
 
 const sevenFifth = construction(7, 5, 367, 'Circular graph construction', 'polak')
 
-const sevenSeventh = construction(7, 7, 3670, 'Product of 367 and 10', 'polak')
+const sevenSeventh = construction(7, 7, 3686, 'Augmented product', 'bpz')
 
 export const defaultConstruction = sevenSeventh
 
@@ -111,13 +123,17 @@ export const catalog: Construction[] = [
   sevenFifth,
   construction(7, 6, 1120, 'Sixth power', 'itty'),
   sevenSeventh,
+  construction(7, 8, 12127, 'Augmented product', 'bpz'),
+  construction(7, 9, 39652, 'Augmented product', 'bpz'),
   construction(7, 10, 134753, 'Augmented product', 'itty'),
   ...firstPowers(9),
   construction(9, 3, 81, 'Linear code', 'survey', nineCube()),
   ...firstPowers(11),
   construction(11, 3, 148, 'Cubic packing', 'baumert'),
   construction(11, 4, 766, 'Fourth power', 'itty'),
-  construction(11, 6, 21909, 'Augmented product', 'itty'),
+  construction(11, 5, 4_002, 'Augmented product', 'bpzMixed'),
+  construction(11, 6, 21_913, 'Union of six products', 'sparks'),
+  construction(11, 7, 113_380, 'Augmented product', 'bpzMixed'),
   ...firstPowers(13),
   construction(13, 3, 247, 'Nineteen lines', 'bohman', thirteenCube()),
   construction(13, 4, 1535, 'Fourth power', 'itty'),
@@ -132,8 +148,6 @@ export async function loadVertices(
   base = import.meta.env.BASE_URL,
 ): Promise<Vertex[]> {
   if (c.vertices) return c.vertices
-  if (c.id === sevenSeventh.id) return product(await loadVertices(sevenFifth, base), square(7))
-
   const response = await fetch(`${base}constructions/${c.id}.txt`)
   if (!response.ok) throw new Error(`Could not load construction ${c.id}.`)
 
@@ -147,6 +161,10 @@ export async function loadVertices(
     return tokens.map(Number)
   })
 }
+
+// These large sets have compact witnesses. Keep them out of the list used
+// by loadVertices, which expects to materialize all the words.
+export const elevenNinth = construction(11, 9, 3_245_680, 'Union of sixteen products', 'sparks')
 
 // The eighth power is stored as B × B followed by extra individual words.
 // Only these two small inputs should ever be fetched or materialized.

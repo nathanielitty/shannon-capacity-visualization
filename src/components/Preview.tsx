@@ -1,103 +1,161 @@
-import { memo } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react'
 import type { WordSet } from '../data/bounds'
-import { digits, indexOf, rotation, type Point } from '../scene/geometry'
+import type { Vertex } from '../math/cycles'
+import { digits, indexOf } from '../scene/geometry'
+import { indexLayers } from '../scene/layers'
+import { sectionGroups } from '../scene/sections'
+import PaperGraph from '../scene/PaperGraph'
+import Packing from '../scene/Packing'
+import Cycle from '../scene/Cycle'
+import { vertexLabel } from './Controls'
 
-// Project only the coordinate grid. The remaining strong-product edges are
-// available in Explorer. Above power three, fix a suffix from an actual word.
-export default memo(function Preview({ n, d, words }: { n: number; d: number; words: WordSet }) {
-  const dim = Math.min(d, 3)
-  const suffix = words.at(0).slice(dim)
-  const selected = new Set<number>()
-  // For a product only blocks that overlap the first three axes can vary.
-  for (const blocks of words.products) {
-    let prefixes: number[][] = [[]]
-    let start = 0
-    for (const block of blocks) {
-      const matching = block.filter((v) =>
-        v.every((x, i) => start + i < dim || suffix[start + i - dim] === x),
-      )
-      if (start < dim)
-        prefixes = prefixes.flatMap((prefix) => matching.map((v) => [...prefix, ...v]))
-      else if (!matching.length) prefixes = []
-      if (!prefixes.length) break
-      start += block[0].length
-    }
-    for (const v of prefixes) selected.add(indexOf(v.slice(0, dim), n))
-  }
-  const turn = rotation('Lattice', { azimuth: -0.675, tilt: -0.464, zoom: 1 }, dim)
-  const points = Array.from({ length: n ** dim }, (_, id) => {
-    const tuple = digits(id, n, dim)
-    const [a, b, c] = tuple.map((x) => (2 * x) / (n - 1) - 1)
-    const angle = (2 * Math.PI * id) / n
-    const p: Point =
-      dim === 1 ? [Math.sin(angle), -Math.cos(angle), 0] : dim === 2 ? [a, -b, 0] : turn([a, -b, c])
-    return { id, tuple, x: p[0], y: p[1], z: p[2] }
-  })
-  const scale = 112 / Math.max(...points.map(({ y }) => Math.abs(y)))
-  let frame = '',
-    grid = ''
-  for (const p of points) {
-    p.tuple.forEach((x, i) => {
-      if (dim > 1 && x !== 0) return
-      const q = points[dim === 1 ? (p.id + 1) % n : p.id + (n - 1) * n ** (dim - 1 - i)]
-      const line = `M${p.x * scale} ${p.y * scale}L${q.x * scale} ${q.y * scale}`
-      if (dim === 1 || p.tuple.every((v) => v === 0 || v === n - 1)) frame += line
-      else grid += line
-    })
-  }
-  const radius = dim === 1 ? 8 : dim === 2 ? 7 : 5.6
-  const ratio = Math.min(1, (dim === 3 ? 7 : 11) / n)
-  const picture = (
-    <svg
-      className="preview"
-      viewBox="-146 -130 292 260"
-      role="img"
-      aria-label={`Independent set in C${n} power ${d}${suffix.length ? ', final coordinates fixed at ' + suffix.join(', ') : ''}`}
-    >
-      <path d={grid} stroke="currentColor" strokeWidth=".75" opacity={0.31 * ratio} />
-      <path d={frame} stroke="currentColor" strokeWidth={dim === 1 ? 2 : 1.2} opacity=".8" />
-      {points.map(({ id, x, y, z }) =>
-        selected.has(id) ? null : (
-          <circle
-            key={id}
-            cx={x * scale}
-            cy={y * scale}
-            r={(dim === 1 ? 5 : dim === 2 ? 2.8 : 1.65) * ratio}
-            fill="currentColor"
-            opacity={dim < 3 ? 1 : 0.72 + z * 0.17}
-          />
-        ),
-      )}
-      {[...selected].map((id) => {
-        const { x, y, tuple } = points[id]
-        return (
-          <circle
-            key={id}
-            cx={x * scale}
-            cy={y * scale}
-            r={radius * ratio}
-            className="preview-word"
-          >
-            <title>({[...tuple, ...suffix].join(', ')})</title>
-          </circle>
-        )
-      })}
-    </svg>
+interface Props {
+  n: number
+  d: number
+  words: WordSet
+}
+
+export default function Preview({ n, d, words }: Props) {
+  const [table, setTable] = useState(false)
+  const [selected, select] = useState<Vertex>()
+  const layers = useMemo(
+    () => (words.vertices && d > 2 ? indexLayers(words.vertices, n, d) : undefined),
+    [words, n, d],
   )
+  const ids = useMemo(
+    () => layers && Array.from(layers.groups.keys()).sort((a, b) => a - b),
+    [layers],
+  )
+  const [fixed, setFixed] = useState(() =>
+    layers ? digits(layers.first, n, d - 2) : words.at(0).slice(2),
+  )
+  const [position, setPosition] = useState(0)
+  const groups = useMemo(
+    () => layers?.groups ?? sectionGroups(words, n, fixed),
+    [words, n, fixed, layers],
+  )
+  const layer = indexOf(fixed, n)
+  const details = new URLSearchParams({ graph: n + '-' + d })
+  if (table) details.set('view', 'table')
+  if (d > 2 && layer !== layers?.first) details.set('layer', String(layer))
+  const members = groups.get(layer) ?? []
+  const inSet =
+    selected &&
+    groups
+      .get(indexOf(selected.slice(2), n))
+      ?.some((v) => v[0] === selected[0] && v[1] === selected[1])
+  function step(direction: number) {
+    select(undefined)
+    const current = indexOf(fixed, n)
+    if (ids) {
+      const next = (ids.indexOf(current) + direction + ids.length) % ids.length
+      setFixed(digits(ids[next], n, d - 2))
+      return
+    }
+    // For large products walk in file order. No layer can contain more
+    // than n² distinct words, so a different layer is always close.
+    let i = position
+    for (let k = 0; k < n * n + 1; k++) {
+      i = (i + direction + words.size) % words.size
+      const suffix = words.at(i).slice(2)
+      if (indexOf(suffix, n) !== current) {
+        setPosition(i)
+        setFixed(suffix)
+        break
+      }
+    }
+  }
   return (
-    <div className="illustration">
-      {picture}
-      <div className="preview-note">
-        {suffix.length > 0 && (
-          <span title={'Fixed coordinates ' + suffix.join(', ')}>3D slice</span>
-        )}
+    <section className="illustration" aria-label="Independent set figure">
+      <div className="figure-tools">
+        <div role="group" aria-label="View" className="segmented">
+          <button
+            aria-pressed={!table}
+            onClick={() => {
+              if (table && selected && d > 2 && inSet) setFixed(selected.slice(2))
+              setTable(false)
+            }}
+          >
+            Graph
+          </button>
+          <button
+            aria-pressed={table}
+            onClick={() => {
+              if (!inSet) select(undefined)
+              setTable(true)
+            }}
+          >
+            Table
+          </button>
+        </div>
         {words.vertices && (
-          <a href={`?graph=${n}-${d}#explorer`}>
-            Open in Explorer <ArrowUpRight />
+          <a
+            aria-label="Open in Explorer"
+            title="Open in Explorer"
+            href={'?' + details.toString() + '#explorer'}
+          >
+            <Maximize />
           </a>
         )}
       </div>
-    </div>
+      <div className="preview">
+        {d === 1 ? (
+          <Cycle n={n} vertices={members} selected={selected} select={select} table={table} />
+        ) : table ? (
+          <Packing n={n} groups={groups} fixed={fixed} selected={selected} select={select} />
+        ) : (
+          <PaperGraph
+            compact
+            n={n}
+            groups={groups}
+            fixed={fixed}
+            selected={selected}
+            select={select}
+            showEdges
+          />
+        )}
+      </div>
+      <div className="figure-caption">
+        {d > 2 && (
+          <div className="layer-stepper">
+            <button
+              className="icon-btn"
+              aria-label="Previous occupied layer"
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <span aria-live="polite">
+              Layer {fixed.length === 1 ? fixed[0] : vertexLabel(fixed)}
+            </span>
+            <button className="icon-btn" aria-label="Next occupied layer" onClick={() => step(1)}>
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+        <output>
+          {selected ? (
+            <>
+              {vertexLabel(selected)} · {inSet ? 'in set' : 'outside set'}
+            </>
+          ) : table ? (
+            d === 1 ? (
+              'Two cells per interval'
+            ) : d === 2 ? (
+              'Four cells per square'
+            ) : (
+              'Italic numbers start in other layers'
+            )
+          ) : (
+            <>
+              <i className="dot filled" />
+              {members.length} {members.length === 1 ? 'word' : 'words'}
+              {d > 2 ? ' in layer' : ' in set'}
+            </>
+          )}
+        </output>
+      </div>
+    </section>
   )
-})
+}

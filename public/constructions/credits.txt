@@ -31,7 +31,6 @@ We renamed these files and kept their contents unchanged.
 7-10.txt    c7/CC_10_7_134753.txt
 11-3.txt    c11/R148.txt
 11-4.txt    CC_4_11_766.txt
-11-6.txt    c11/CC_6_11_21909.txt
 13-4.txt    CC_4_13_1535.txt
 13-6.txt    c13/CC_6_13_62530.txt
 15-3.txt    CC_3_15_383.txt
@@ -49,13 +48,38 @@ Examples generated in the browser
 
 The cycle and square examples use modular spacing. For C5, powers 3 and 4,
 we multiply the square by the cycle and by another square, respectively.
-For C7, power 7, we pair each of the 367 words above with each word in the
-10-word square. In the C9 cube, x = 2y + 4z modulo 9. The C13 cube uses
-19 lines of slope 2, each with 13 points.
+In the C9 cube, x = 2y + 4z modulo 9. The C13 cube uses 19 lines of slope
+2, each with 13 points.
 For the known independence numbers see Table 1 of Mathew and Östergård
 and the result of Bohman, Holzman and Natarajan for cubes.
 https://arxiv.org/abs/1504.01472
 https://doi.org/10.37236/2598
+
+C7, powers 7, 8 and 9
+
+These three sets use the product construction in Theorem 1 of Buys,
+Polak and Zuiddam with the eight pairs from Itty et al., section 3.1.
+The second factor uses two pairs in the 10-word square or in Oktiabrev’s
+33- or 108-word sets above (CC BY 4.0). We shifted the second factors,
+combined them with the 367-word construction and sorted the resulting
+words. The sizes 3,686, 12,127 and 39,652 are derived here.
+https://arxiv.org/abs/2607.29681
+https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c7_products.py
+
+C11, powers 5, 6, 7 and 9
+
+We regrouped the three-coordinate data from Buys, Polak and Zuiddam
+into eight blocks in src/data/eleven.json. Powers 5 and 7 use Theorem 1
+with the 27-word square and the 766-word set of Itty et al., respectively.
+For powers 6 and 9 we used the product schedules in nodes n1 and n2 of
+Zach Sparks’ certificate. These give 21,913 and 3,245,680 words. The site
+stores the ninth power as sixteen disjoint products.
+
+Copyright (c) 2026 Pjotr Buys, Sven Polak, Jeroen Zuiddam. All rights reserved.
+Apache License 2.0. See Apache-2.0.txt in this directory.
+https://github.com/spectra-research/shannon-capacity-lean/blob/aa21eeb12b75b0413d3fa9fb4208b5d0bf2c4d65/ShannonBounds/BaseC11Data.lean
+https://github.com/zpsparks2026/falsifai-c11-shannon-capacity/blob/943623aa0a4b401e03608f02ffb0b1026673ce4c/certificate.json
+https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c11_products.py
 
 C15, power 8
 

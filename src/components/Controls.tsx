@@ -1,8 +1,7 @@
 import { Check, RotateCcw, Download, ExternalLink, List, Upload } from 'lucide-react'
-import { catalog, defaultConstruction } from '../data/catalog'
+import { type Construction, defaultConstruction } from '../data/catalog'
 import type { Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
-import type { Appearance } from '../scene/render'
 import { count, decimal, Stepper, cycles, powers } from './common'
 
 export interface Graph {
@@ -12,6 +11,8 @@ export interface Graph {
   custom?: boolean
 }
 export interface ExplorerProps extends Graph {
+  initialLayer?: number
+  initialTable: boolean
   active: boolean
   load: (n: number, d: number) => void
   onImport: () => void
@@ -20,10 +21,8 @@ export interface ExplorerProps extends Graph {
 export const vertexLabel = (vertex: Vertex) => '(' + vertex.join(', ') + ')'
 
 interface Props extends ExplorerProps {
-  canvasView: boolean
+  source?: Construction
   openList: () => void
-  appearance: Appearance
-  toggle: (field: keyof Appearance) => void
 }
 
 export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load'>) {
@@ -74,13 +73,10 @@ export default function Controls({
   load,
   onImport,
   openList,
-  canvasView,
-  appearance,
-  toggle,
+  source,
 }: Props) {
   const size = vertices.length
   const lower = size ** (1 / d)
-  const source = catalog.find((c) => c.n === n && c.d === d)
   return (
     <aside className="controls">
       <section>
@@ -97,7 +93,7 @@ export default function Controls({
             <strong>{count(size)}</strong> <span>of {count(n ** d)} vertices</span>
           </div>
         )}
-        {!custom && source && (
+        {source && (
           <div className="attribution">
             <a
               href={source.url}
@@ -154,37 +150,6 @@ export default function Controls({
         {size > 0 && <p>Capacity lower bound ≈ {decimal(lower)}</p>}
         <a href="#sat">Verify</a>
       </section>
-      <section className="related">
-        <h2>Polak &amp; Schrijver</h2>
-        <button className="link-btn" onClick={() => load(7, 5)}>
-          367 words · Power 5
-        </button>
-        <button className="link-btn" onClick={() => load(7, 7)}>
-          3,670 words · Power 7 product
-        </button>
-      </section>
-      {canvasView && (
-        <section className="display-options">
-          {(
-            [
-              ['edges', 'Show edges'],
-              ['others', 'Show other vertices'],
-              ['highlight', 'Highlight independent set'],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              role="switch"
-              key={k}
-              aria-checked={appearance[k]}
-              className="toggle"
-              onClick={() => toggle(k)}
-            >
-              {label}
-              <i />
-            </button>
-          ))}
-        </section>
-      )}
     </aside>
   )
 }

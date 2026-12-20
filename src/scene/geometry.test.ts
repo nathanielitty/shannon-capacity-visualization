@@ -1,54 +1,38 @@
 import { describe, expect, it } from 'vitest'
-import { adjacent } from '../math/cycles'
-import cube from '../data/cube.json'
-import { digits, indexOf, makeScene, rotation, initialCamera } from './geometry'
+import { digits, indexOf } from './geometry'
+import { wordSet } from '../data/bounds'
+import { groupOrigins, sectionAt } from './packing'
+import { sectionGroups } from './sections'
 
-describe('cycle embeddings', () => {
-  it('keeps a distinct point for each word and draws each graph edge once', () => {
-    const scene = makeScene(7, 3, [], cube, 'Lattice')
-    expect(scene.nodes).toHaveLength(343)
-    expect(new Set(scene.nodes.map((v) => v.point.join())).size).toBe(343)
-    expect(scene.nodes.filter((v) => v.selected)).toHaveLength(33)
-    expect(scene.edges).toHaveLength(4459)
-    expect(new Set(scene.edges.map((e) => e.join())).size).toBe(4459)
-    expect(
-      scene.edges.every(
-        ([i, j]) => i < j && adjacent(scene.nodes[i].tuple, scene.nodes[j].tuple, 7),
-      ),
-    ).toBe(true)
-  })
-  it('splits the same set into seven disjoint grids', () => {
-    const layers = Array.from({ length: 7 }, (_, z) => makeScene(7, 2, [z], cube, 'Grid'))
-    const collected = layers.flatMap((s) =>
-      s.nodes.filter((v) => v.selected).map((v) => v.tuple.join()),
-    )
-    expect(collected.sort()).toEqual(cube.map((v) => v.join()).sort())
-    expect(layers.every((s) => s.edges.length === 196)).toBe(true)
-  })
+describe('section addressing', () => {
   it('round trips the last address in a ten-dimensional graph', () => {
     const last = 15 ** 10 - 1
     expect(indexOf(digits(last, 15, 10), 15)).toBe(last)
   })
-  it('distinguishes identical prefixes in neighboring high-dimensional slices', () => {
-    const slice = [0, 6, 0, 6, 0, 6, 0]
-    const set = [
-      [0, 0, 0, ...slice],
-      [2, 2, 2, ...slice],
-      [4, 4, 4, ...slice.slice(0, -1), 1],
+  it('matches all materialized cross sections of a union of products, including both seams', () => {
+    const first = [
+      [0, 0, 4],
+      [3, 2, 0],
+      [2, 4, 3],
     ]
-    const scene = makeScene(7, 3, slice, set, 'Lattice')
-    expect(scene.nodes.filter((v) => v.selected).map((v) => v.tuple)).toEqual(set.slice(0, 2))
-    expect(scene.nodes[0].tuple).toEqual(set[0])
+    const last = [[0], [2]]
+    const set = wordSet([first, last], [[[4, 4, 1, 3]]])
+    const expected = groupOrigins(set.vertices!, 5)
+    for (let i = 0; i < 25; i++) {
+      const fixed = digits(i, 5, 2)
+      const groups = sectionGroups(set, 5, fixed)
+      expect(groups.get(i)).toEqual(expected.get(i))
+      expect(sectionAt(groups, 5, fixed)).toEqual(sectionAt(expected, 5, fixed))
+    }
   })
-  it.each([2, 3])('matches the graph axes in a front-facing %dD lattice', (dim) => {
-    const scene = makeScene(7, dim, [], [], 'Lattice')
-    const project = rotation('Lattice', { ...initialCamera(), azimuth: 0, tilt: 0 }, dim)
-    const [x, y] = project(scene.nodes[0].point)
-    expect(project(scene.nodes[7 ** (dim - 1)].point)[0]).toBeGreaterThan(x)
-    expect(project(scene.nodes[7 ** (dim - 2)].point)[1]).toBeLessThan(y)
-  })
-  it('preserves lengths while rotating the lattice', () => {
-    const turn = rotation('Lattice', initialCamera(), 3)
-    expect(Math.hypot(...turn([1, 2, 3]))).toBeCloseTo(Math.sqrt(14))
+  it('extracts a single cut without expanding 282 million codewords', () => {
+    const block = Array.from({ length: 7 }, (_, i) => [i * 2])
+    const set = wordSet(Array(10).fill(block))
+    expect(set.size).toBe(7 ** 10)
+    expect(set.vertices).toBeUndefined()
+    const fixed = [0, 1, 2, 3, 4, 5, 6, 7]
+    const section = sectionAt(sectionGroups(set, 15, fixed), 15, fixed)
+    expect(section.tiles).toHaveLength(49)
+    expect(section.tiles[0].word).toEqual([0, 0, 0, 0, 2, 2, 4, 4, 6, 6])
   })
 })

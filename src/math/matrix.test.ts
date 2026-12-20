@@ -43,6 +43,30 @@ describe('adjacency downloads', () => {
     ).toBe(true)
   })
 
+  it('excludes the query vertex when Python receives a list or iterator', () => {
+    const result = execFileSync(
+      'python3',
+      [
+        '-B',
+        '-c',
+        `from public.odd_cycle import neighbors
+for word in ([1, 2], iter([1, 2])):
+    print(*sorted(neighbors(5, word)))`,
+      ],
+      { encoding: 'utf8' },
+    )
+    expect(result.trim().split('\n')).toEqual(['1 2 3 6 8 11 12 13', '1 2 3 6 8 11 12 13'])
+  })
+
+  it.each([
+    [1, 2],
+    [4, 2],
+    [7, 0],
+    [7, 1.5],
+  ])('rejects invalid dimensions C%i power %s', (n, d) => {
+    expect(() => adjacencyCSV(n, d)).toThrow(RangeError)
+  })
+
   it('rejects oversized dense downloads before enumerating vertices', () => {
     expect(() => adjacencyCSV(15, 10)).toThrow(/Python/)
   })

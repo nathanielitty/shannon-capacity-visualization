@@ -1,7 +1,7 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MessageSquarePlus, Moon, Sun } from 'lucide-react'
+import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 import { boundFor, cycles, loadBound, powers, type WordSet } from './data/bounds'
-import { defaultConstruction } from './data/catalog'
+import { defaultConstruction, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
 import type { Graph } from './components/Controls'
@@ -20,17 +20,26 @@ const tabs = {
 type Tab = keyof typeof tabs
 function route() {
   const hash = location.hash.slice(1)
-  const id = new URLSearchParams(location.search).get('graph')
+  const params = new URLSearchParams(location.search)
+  const id = params.get('graph')
   const [n, d] = (id ?? '').split('-').map(Number)
   const valid = cycles.includes(n) && powers.includes(d) && id === n + '-' + d
   // Preserve existing bare graph links and the original Explorer start graph.
   const tab: Tab = Object.hasOwn(tabs, hash) ? (hash as Tab) : valid && !hash ? 'explorer' : 'sets'
-  const bound = valid
-    ? boundFor(n, d)
-    : tab === 'explorer' || tab === 'sat'
-      ? boundFor(defaultConstruction.n, defaultConstruction.d)
-      : boundFor(7, 3)
-  return { tab, bound, showWords: hash === 'codewords' }
+  const bound = valid ? boundFor(n, d) : boundFor(defaultConstruction.n, defaultConstruction.d)
+  const rawLayer = params.get('layer')
+  const layer = Number(rawLayer)
+  const initialLayer =
+    valid &&
+    d > 2 &&
+    String(layer) === rawLayer &&
+    Number.isInteger(layer) &&
+    layer >= 0 &&
+    layer < n ** (d - 2)
+      ? layer
+      : undefined
+  const initialTable = params.get('view') === 'table'
+  return { tab, bound, showWords: hash === 'codewords', initialLayer, initialTable }
 }
 
 function ThemeToggle() {
@@ -54,7 +63,7 @@ function ThemeToggle() {
 }
 
 export default function App() {
-  const [{ tab, bound, showWords }, setRoute] = useState(route)
+  const [{ tab, bound, showWords, initialLayer, initialTable }, setRoute] = useState(route)
   const { n, d } = bound
   const [loaded, setLoaded] = useState<{ bound: typeof bound; words?: WordSet }>()
   const [custom, setCustom] = useState<Graph>()
@@ -103,6 +112,8 @@ export default function App() {
   function navigate(n: number, d: number, next: Tab, vertices?: Vertex[]) {
     const url = new URL(location.href)
     url.searchParams.set('graph', n + '-' + d)
+    url.searchParams.delete('layer')
+    url.searchParams.delete('view')
     url.hash = next
     history.replaceState(null, '', url)
     setDialog(undefined)
@@ -145,39 +156,38 @@ export default function App() {
           Odd Cycles
         </a>
         <nav aria-label="Main">
-          {(['sets', 'bounds', 'explorer'] as const).map((t) => (
-            <a
-              key={t}
-              href={t === 'explorer' && tab === 'sets' ? `?graph=${n}-${d}#explorer` : '#' + t}
-              aria-current={tab === t ? 'page' : undefined}
-            >
+          {(['sets', 'bounds'] as const).map((t) => (
+            <a key={t} href={'#' + t} aria-current={tab === t ? 'page' : undefined}>
               {tabs[t]}
             </a>
           ))}
         </nav>
         <div className="top-tools">
-          <button className="update-btn" onClick={() => setDialog('update')}>
-            <MessageSquarePlus /> Suggest an update
-          </button>
+          <a href={references.itty.url} target="_blank" rel="noreferrer">
+            Paper <ArrowUpRight />
+          </a>
           <ThemeToggle />
         </div>
       </header>
-      {tab === 'sets' && (
+      {(tab === 'sets' || (tab === 'explorer' && words && !words.vertices && !own)) && (
         <Lookup
           bound={bound}
           words={words}
           showWords={showWords}
           failed={checked && !words}
           check={() => setDialog('check')}
+          update={() => setDialog('update')}
           choose={(n, d) => navigate(n, d, 'sets')}
           retry={() => setLoaded(undefined)}
         />
       )}
-      {tab === 'bounds' && <Capacity />}
-      {(checked || own) && visited && (
+      {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
+      {(own || (checked && (!words || words.vertices))) && visited && (
         <Activity mode={tab === 'explorer' ? 'visible' : 'hidden'}>
           <Explorer
-            key={n + '-' + d + '-' + revision}
+            key={[n, d, revision, initialLayer, initialTable].join('-')}
+            initialLayer={initialLayer}
+            initialTable={initialTable}
             active={tab === 'explorer'}
             {...graph}
             load={load}
