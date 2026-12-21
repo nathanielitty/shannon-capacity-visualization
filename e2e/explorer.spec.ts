@@ -9,14 +9,14 @@ test('opens the seventh power from the original Explorer link and returns to it 
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.identity .power')).toHaveAttribute('aria-label', 'C 7 to the power 7')
   await expect(page.locator('.view-tools button')).toHaveText(['Graph', 'Table'])
-  await expect(page.locator('.set-size strong')).toHaveText('3,686')
+  await expect(page.locator('.set-size strong')).toHaveText('3,756')
   await button(page, 'Decrease strong power').click()
   await expect(page).toHaveURL(/graph=7-6#explorer$/)
   await button(page, 'Reset graph').click()
   await expect(page).toHaveURL(/graph=7-7#explorer$/)
-  await expect(page.locator('.set-size strong')).toHaveText('3,686')
+  await expect(page.locator('.set-size strong')).toHaveText('3,756')
   await page.reload()
-  await expect(page.locator('.set-size strong')).toHaveText('3,686')
+  await expect(page.locator('.set-size strong')).toHaveText('3,756')
 })
 
 test('inspects, edits and restores the 33-word construction', async ({ page }) => {

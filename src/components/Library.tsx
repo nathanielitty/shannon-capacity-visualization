@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import {
   bounds,
@@ -6,11 +6,12 @@ import {
   cycles,
   powers,
   productScript,
+  usesTeamResult,
   type Bound,
   type WordSet,
 } from '../data/bounds'
 import { reports } from '../data/reports'
-import { fifteenEighth } from '../data/catalog'
+import { fifteenEighth, references } from '../data/catalog'
 import { adjacencyCSV, MATRIX_LIMIT } from '../math/matrix'
 import { adjacent } from '../math/cycles'
 import { digits } from '../scene/geometry'
@@ -19,7 +20,6 @@ import { count, decimal, Modal, Power } from './common'
 import Preview from './Preview'
 import '../library.css'
 
-const generator = import.meta.env.BASE_URL + 'odd_cycle.py'
 const credits = import.meta.env.BASE_URL + 'constructions/credits.txt'
 const address = ({ n, d }: Bound) => `?graph=${n}-${d}#codewords`
 
@@ -29,11 +29,11 @@ function Disclaimer({ update }: UpdateProps) {
   return (
     <footer className="disclaimer">
       <p>
-        Please{' '}
         <button className="link-btn" onClick={update}>
-          let me know
+          Contact me
         </button>{' '}
-        if you find a larger independent set. Include all the codewords or a link to the file.
+        to suggest a correction or share a larger independent set. Include the full set of
+        codewords.
       </p>
       <p>
         Last checked 20 December 2026. Bounds and references may be incomplete or outdated.{' '}
@@ -45,7 +45,8 @@ function Disclaimer({ update }: UpdateProps) {
   )
 }
 
-function Source({ parts }: Bound) {
+function Source(bound: Bound) {
+  const { parts } = bound
   if (parts.length > 1)
     return (
       <>
@@ -56,13 +57,19 @@ function Source({ parts }: Bound) {
             <a href={`?graph=${part.id}#sets`}>{count(part.size)}</a>
           </span>
         ))}
+        {usesTeamResult(bound) && (
+          <span className="team-credit">Unpublished factor · {references.team.source}</span>
+        )}
       </>
     )
-  const { url, source } = parts[0]
+  const { url, source, status } = parts[0]
   return (
-    <a className="citation" target="_blank" rel="noreferrer" href={url}>
-      {source} <ArrowUpRight />
-    </a>
+    <span>
+      {status} ·{' '}
+      <a className="citation" target="_blank" rel="noreferrer" href={url}>
+        {source} <ArrowUpRight />
+      </a>
+    </span>
   )
 }
 
@@ -201,7 +208,9 @@ function Selector({
 function AllBounds({ bound, choose }: { bound: Bound; choose: (n: number, d: number) => void }) {
   return (
     <>
-      <p className="dialog-note">Choose a set size to open its graph and codewords.</p>
+      <p className="dialog-note">
+        † Includes an unpublished construction by {references.team.source}.
+      </p>
       <div className="bounds-scroll">
         <table className="all-bounds">
           <thead>
@@ -221,14 +230,16 @@ function AllBounds({ bound, choose }: { bound: Bound; choose: (n: number, d: num
                 <th scope="row">{d}</th>
                 {bounds.map((row) => {
                   const b = row[d - 1]
+                  const team = usesTeamResult(b)
                   return (
                     <td key={b.n}>
                       <button
-                        aria-label={`C${b.n} power ${d}, ${count(b.size)} codewords`}
+                        aria-label={`C${b.n} power ${d}, ${count(b.size)} codewords${team ? ', unpublished team construction' : ''}`}
                         aria-current={b === bound ? 'true' : undefined}
                         onClick={() => choose(b.n, d)}
                       >
                         {count(b.size)}
+                        {team && <sup aria-hidden="true">†</sup>}
                       </button>
                     </td>
                   )
@@ -242,15 +253,13 @@ function AllBounds({ bound, choose }: { bound: Bound; choose: (n: number, d: num
   )
 }
 
-function WordDownload({ bound, words }: { bound: Bound; words?: WordSet }) {
-  const script = words && !words.vertices
+function WordDownload({ bound, words }: { bound: Bound; words: WordSet }) {
+  const script = !words.vertices
   return (
     <button
       className="btn file"
-      disabled={!words}
       aria-label={script ? 'Download independent set generator' : 'Download independent set TXT'}
       onClick={() => {
-        if (!words) return
         const file = `C${bound.n}-${bound.d}-${bound.size}`
         if (words.vertices) downloadText(file + '.txt', formatVertices(words.vertices))
         else downloadText(file + '.py', productScript(bound, words))
@@ -275,6 +284,9 @@ function Codewords({ bound, words }: { bound: Bound; words: WordSet }) {
         </span>
         <WordDownload bound={bound} words={words} />
       </div>
+      <p className="dialog-note">
+        <Source {...bound} />
+      </p>
       {!words.vertices && (
         <p className="dialog-note">
           Run the Python file to print every codeword, one per line.
@@ -397,24 +409,6 @@ function Matrix({ bound }: { bound: Bound }) {
   )
 }
 
-function Resource({
-  title,
-  detail,
-  children,
-}: {
-  title: string
-  detail: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="resource">
-      <strong>{title}</strong>
-      <span className="detail">{detail}</span>
-      <div className="resource-actions">{children}</div>
-    </div>
-  )
-}
-
 interface LookupProps extends UpdateProps {
   bound: Bound
   words?: WordSet
@@ -438,14 +432,13 @@ export function Lookup({
   const { n, d, size } = bound
   const order = n ** d
   const feasible = order <= MATRIX_LIMIT
-  const [modal, setModal] = useState<'bounds' | 'words' | 'matrix' | 'python'>()
+  const [modal, setModal] = useState<'bounds' | 'words' | 'matrix'>()
   const close = () => {
     setModal(undefined)
     if (showWords) choose(n, d)
   }
-  const command = `python odd_cycle.py ${n} ${d}`
   return (
-    <main className="reference">
+    <main className="reference home">
       <div className="lookup">
         <section className="lookup-fields" aria-label="Lower bound lookup">
           <h1>Independent sets</h1>
@@ -456,7 +449,6 @@ export function Lookup({
           <div className="result" aria-live="polite">
             {words ? (
               <>
-                <span>Best lower bound in this collection</span>
                 <div
                   className="bound-formula"
                   data-long={size >= 10_000_000 || undefined}
@@ -479,57 +471,16 @@ export function Lookup({
               <p role="status">Checking codewords…</p>
             )}
           </div>
-        </section>
-        {words && <Preview key={n + '-' + d} words={words} n={n} d={d} />}
-        <section className="resources" aria-label="Graph data">
-          <Resource
-            title="Codewords"
-            detail={words && (words.vertices ? 'Plain text' : 'Python generator')}
-          >
-            <button
-              className="link-btn"
-              aria-label="View independent set"
-              disabled={!words}
-              onClick={() => setModal('words')}
-            >
-              View
+          <div className="data-links">
+            <button className="link-btn" disabled={!words} onClick={() => setModal('words')}>
+              Codewords
             </button>
-            <WordDownload bound={bound} words={words} />
-          </Resource>
-          <Resource
-            title="Adjacency matrix"
-            detail={feasible ? `${count(order)} × ${count(order)}` : `${count(order)} vertices`}
-          >
-            {feasible ? (
-              <>
-                <button
-                  className="link-btn"
-                  aria-label="View adjacency matrix"
-                  onClick={() => setModal('matrix')}
-                >
-                  View
-                </button>
-                <MatrixDownload {...bound} />
-              </>
-            ) : (
-              <button className="link-btn" onClick={() => setModal('python')}>
-                Use Python <ChevronRight />
+            {feasible && (
+              <button className="link-btn" onClick={() => setModal('matrix')}>
+                Adjacency matrix
               </button>
             )}
-          </Resource>
-          <Resource title="Graph generator" detail={<code>odd_cycle.py</code>}>
-            <button className="link-btn" onClick={() => setModal('python')}>
-              Usage
-            </button>
-            <a
-              className="btn file"
-              aria-label="Download Python graph generator"
-              href={generator}
-              download
-            >
-              <Download /> PY
-            </a>
-          </Resource>
+          </div>
           <div className="lookup-actions">
             <button className="link-btn" onClick={() => setModal('bounds')}>
               All lower bounds
@@ -539,6 +490,7 @@ export function Lookup({
             </button>
           </div>
         </section>
+        {words && <Preview key={n + '-' + d} words={words} n={n} d={d} />}
       </div>
       <Disclaimer update={update} />
       {modal === 'bounds' && (
@@ -560,37 +512,6 @@ export function Lookup({
       {modal === 'matrix' && feasible && (
         <Modal title="Adjacency matrix" close={close}>
           <Matrix bound={bound} />
-        </Modal>
-      )}
-      {modal === 'python' && (
-        <Modal title="Python graph generator" close={close}>
-          <div className="usage">
-            <p>
-              Download{' '}
-              <a href={generator} download>
-                odd_cycle.py
-              </a>{' '}
-              and run it with Python 3. No packages required.
-            </p>
-            {!feasible && (
-              <>
-                <p>
-                  This graph has {count(order)} vertices. A full matrix takes about{' '}
-                  {(2 * order ** 2).toExponential(2)} bytes. To list just the neighbors of the
-                  all-zero vertex, run this command in the same folder.
-                </p>
-                <code>
-                  python -c "from odd_cycle import neighbors; print(*neighbors({n}, [0]*{d}))"
-                </code>
-              </>
-            )}
-            <p>Undirected edges, one pair of vertex IDs per row</p>
-            <code>{command} &gt; edges.csv</code>
-            <p>Vertices in ID order, starting at zero</p>
-            <code>{command} --vertices &gt; vertices.csv</code>
-            <p>Adjacency matrix in the same order</p>
-            <code>{command} --matrix &gt; matrix.csv</code>
-          </div>
         </Modal>
       )}
     </main>

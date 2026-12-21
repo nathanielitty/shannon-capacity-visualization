@@ -1,11 +1,13 @@
 import {
-  catalog,
+  constructions,
+  teamProducts,
   elevenNinth,
   fifteenEighth,
   fifteenBase,
   fifteenExtra,
   type Construction,
 } from './catalog'
+import { loadProducts } from './teamProducts'
 import eleven from './eleven.json'
 import { compareRates, verify, type Vertex } from '../math/cycles'
 import { verifiedVertices } from './verified'
@@ -25,9 +27,7 @@ export interface Bound {
 // Every product splits into a first block and a shorter, independent suffix.
 // Prefer the direct witness on ties, then the longest first block.
 function forCycle(n: number) {
-  const entries = [...catalog, elevenNinth, fifteenEighth]
-    .filter((c) => c.n === n)
-    .sort((a, b) => b.d - a.d)
+  const entries = constructions.filter((c) => c.n === n).sort((a, b) => b.d - a.d)
   const best: Bound[] = []
   for (const d of powers) {
     let winner: Bound | undefined
@@ -47,6 +47,8 @@ function forCycle(n: number) {
 
 export const bounds = cycles.map(forCycle)
 export const boundFor = (n: number, d: number) => bounds[cycles.indexOf(n)][d - 1]
+export const usesTeamResult = ({ parts }: Bound) =>
+  parts.some((part) => part.status === 'Unpublished')
 export const capacities = bounds.map((row) =>
   row.reduce((best, c) => (compareRates(c, best) > 0 ? c : best)),
 )
@@ -123,6 +125,7 @@ export async function loadBound(bound: Bound, signal: AbortSignal, load = verifi
     return loaded.get(part)!
   }
   async function expand(part: Construction) {
+    if (teamProducts.includes(part)) return loadProducts(part, signal)
     if (part === elevenNinth) return elevenProducts(eleven.blocks, eleven.ninth, 9)
     if (part === fifteenEighth) {
       const [base, extra] = await Promise.all([fetchPart(fifteenBase), fetchPart(fifteenExtra)])

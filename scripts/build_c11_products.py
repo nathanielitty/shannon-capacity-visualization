@@ -1,4 +1,6 @@
-"""Rebuild the C11 sets at powers 5, 6 and 7 from the public input files.
+"""Reproduce the C11 products at powers 5, 6 and 7 from public factors.
+
+The catalog now uses larger unpublished sets at powers 5 and 7.
 
 Run from the project root with Python 3.10+. The mixed products at powers
 5 and 7 apply Theorem 1 of Buys, Polak and Zuiddam (arXiv:2607.29681).
@@ -55,6 +57,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="Project directory")
     parser.add_argument("--output", type=Path, default=Path.cwd(), help="Output directory")
     args = parser.parse_args()
+    if args.output.resolve() == (args.root / "public/constructions").resolve():
+        parser.error("Choose a separate output directory to preserve the larger catalog sets.")
     args.output.mkdir(parents=True, exist_ok=True)
     data = json.loads((args.root / "src/data/eleven.json").read_text())
     blocks = [list(map(tuple, block)) for block in data["blocks"]]

@@ -17,7 +17,10 @@ test('looks up a power, downloads a checked witness and exports an identical mat
 }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Independent sets')
-  await expect(page.locator('.bound-formula')).toContainText('≥ 3,686')
+  await expect(page.locator('.bound-formula')).toContainText('≥ 3,756')
+  await expect(page.locator('.byline')).toHaveText('Unpublished · Itty, Rosin, & Reichman')
+  await expect(button(page, 'Adjacency matrix')).toHaveCount(0)
+  await expect(page.getByText('Graph generator')).toHaveCount(0)
   await expect(page.getByLabel('Strong power')).toHaveValue('7')
   await expect(page.locator('.figure-tools button')).toHaveText(['Graph', 'Table'])
   await expect(page.locator('.paper-vertices button')).toHaveCount(49)
@@ -43,6 +46,8 @@ test('looks up a power, downloads a checked witness and exports an identical mat
   await expect(page.locator('.bound-formula')).toContainText('≥ 5')
   await page.reload()
   await expect(page.getByLabel('Cycle length')).toHaveValue('5')
+  await expect(page.locator('.byline')).toContainText('Published · Mathew')
+  await button(page, 'Codewords').click()
   const text = await download(page, 'Download independent set TXT')
   const words = text
     .trim()
@@ -50,17 +55,14 @@ test('looks up a power, downloads a checked witness and exports an identical mat
     .map((line) => line.split(' ').map(Number))
   expect(words.length).toBe(5)
   expect(verify(words, 5, 2).valid).toBe(true)
-  await button(page, 'View independent set').click()
   await expect(page.locator('.codewords span')).toHaveCount(5)
   await page.keyboard.press('Escape')
-  await button(page, 'View adjacency matrix').click()
+  await button(page, 'Adjacency matrix').click()
   await expect(page.locator('.matrix-sample tr')).toHaveCount(12)
-  await page.keyboard.press('Escape')
   const matrix = await download(page, 'Download adjacency matrix CSV')
   expect(matrix.trim().split('\n')).toHaveLength(25)
-  const generator = await download(page, 'Download Python graph generator')
   expect(
-    execFileSync('python3', ['-', '5', '2', '--matrix'], { input: generator, encoding: 'utf8' }),
+    execFileSync('python3', ['scripts/odd_cycle.py', '5', '2', '--matrix'], { encoding: 'utf8' }),
   ).toBe(matrix)
 })
 
@@ -74,7 +76,7 @@ test('opens each capacity bound at its attaining set', async ({ page }) => {
     '> 7.301635537805812',
   ])
   await expect(page.locator('.rates tbody tr').nth(1)).toContainText('Provisional')
-  await button(page, 'let me know').click()
+  await button(page, 'Contact me').click()
   await expect(page.getByRole('dialog')).toContainText('nathanielitty [at] gmail [dot] com')
   await page.keyboard.press('Escape')
   for (const [n, d, size] of [
@@ -131,7 +133,7 @@ test('checks pasted words locally, catches bad rows and clears stale results', a
 
 test('the update flow checks uploads and offers no submission for a tie', async ({ page }) => {
   await page.goto('/?graph=7-4#sets')
-  await button(page, 'let me know').click()
+  await button(page, 'Contact me').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('complete independent set')
   await expect(dialog).toContainText('nathanielitty [at] gmail [dot] com')
@@ -156,12 +158,10 @@ test('pages through a large product, offers generator scripts and avoids dense a
   await expect(page.locator('.cell-targets button')).toHaveCount(225)
   await button(page, 'Next occupied layer').click()
   await expect(page.locator('.cell-targets [data-kind=start]').first()).toBeVisible()
-  await button(page, 'Use Python').click()
-  await expect(page.getByRole('dialog')).toContainText('python odd_cycle.py 15 10 --matrix')
-  await page.keyboard.press('Escape')
+  await expect(button(page, 'Adjacency matrix')).toHaveCount(0)
+  await button(page, 'Codewords').click()
   const script = await download(page, 'Download independent set generator')
   expect(script).toContain('420002648 codewords')
-  await button(page, 'View independent set').click()
   const pager = page.getByRole('spinbutton', { name: 'Page' })
   await pager.fill(String(Math.ceil(420002648 / 36)))
   await pager.press('Enter')
@@ -184,7 +184,7 @@ test('rejects a malformed witness and permits a retry while leaving graph data a
   )
   await page.goto('/?graph=7-5#sets')
   await expect(page.getByRole('alert')).toContainText('Could not verify')
-  await expect(button(page, 'Download independent set TXT')).toBeDisabled()
+  await expect(button(page, 'Codewords')).toBeDisabled()
   await expect(page.locator('.bound-formula')).toHaveCount(0)
   await page.unroute('**/constructions/7-5.txt')
   await button(page, 'Try again').click()
@@ -218,4 +218,34 @@ test('opens the same numbered section in Explorer and resets it when the power c
   await button(page, 'Decrease strong power').click()
   await expect(page).toHaveURL(/graph=7-2#explorer$/)
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('distinguishes a team certificate, a product using it and a public derivation', async ({
+  page,
+}) => {
+  await page.goto('/?graph=15-9#sets')
+  await expect(page.locator('.byline')).toContainText(
+    'Unpublished factor · Itty, Rosin, & Reichman',
+  )
+  await button(page, 'All lower bounds').click()
+  await expect(page.locator('.all-bounds sup')).toHaveCount(12)
+  await page.getByRole('button', { name: /C13 power 8, 2,443,369 codewords, unpublished/ }).click()
+  await expect(page.locator('.bound-formula')).toContainText('2,443,369')
+  await button(page, 'Codewords').click()
+  await expect(page.getByRole('dialog')).toContainText('Unpublished · Itty, Rosin, & Reichman')
+  await expect(page.locator('.codewords span')).toHaveCount(36)
+  await page.keyboard.press('Escape')
+  await page.goto('/?graph=11-9#sets')
+  await expect(page.locator('.byline')).toContainText('Derived · Z. Sparks')
+})
+test('withholds the bound and codewords if a compact witness fails verification', async ({
+  page,
+}) => {
+  await page.route('**/constructions/11-8.json', (r) =>
+    r.fulfill({ json: { n: 11, size: 594052, rows: [] } }),
+  )
+  await page.goto('/?graph=11-8#sets')
+  await expect(page.getByRole('alert')).toContainText('Could not verify')
+  await expect(button(page, 'Codewords')).toBeDisabled()
+  await expect(page.locator('.bound-formula')).toHaveCount(0)
 })

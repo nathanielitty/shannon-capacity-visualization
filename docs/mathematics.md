@@ -45,21 +45,29 @@ In Table, each box that meets the section contributes four cells with the same n
 
 ## Comparing constructions
 
-Concatenating every word in one independent set with every word in another gives a **product**. Two distinct concatenations differ in at least one block, and that block separates them. For $C_7$, pairing 367 words of length five with 10 words of length two gives 3,670 words. The [construction script](../scripts/build_c7_products.py) applies [Buys, Polak and Zuiddam’s product theorem](https://arxiv.org/abs/2607.29681) with eight pairs in the first factor and two in the second. This gains $8 \times 2=16$ words. Pairing the 367-word set with itself gives 134,689 words. [Itty, Rosin, Carstensen and Reichman](https://arxiv.org/abs/2607.21517) modified that product to fit **64 more words**.
+Concatenating every word in one independent set with every word in another gives a **product**. Two distinct concatenations differ in at least one block, and that block separates them. For $C_7$, pairing 367 words of length five with 10 words of length two gives 3,670 words. The [unpublished set of Itty, Rosin, & Reichman](../public/constructions/7-7.txt) contains 3,756 words, a gain of 86 over that product. Pairing the 367-word set with itself gives 134,689 words. [Itty, Rosin, Carstensen and Reichman](https://arxiv.org/abs/2607.21517) modified that product to fit **64 more words**.
 
 These examples come from the [catalog](../src/data/catalog.ts). Each decimal is a rounded estimate of $m^{1/d}$. The table lists selected examples without claiming current records. [Later work on the seven-cycle](https://teorth.github.io/optimizationproblems/constants/9a.html) has improved the bound further.
 
-| Cycle    | Power |     Words |     Root | Construction                                                  |
-| -------- | ----: | --------: | -------: | ------------------------------------------------------------- |
-| $C_7$    |     5 |       367 | 3.257866 | [Polak and Schrijver](https://arxiv.org/abs/1808.07438)       |
-| $C_7$    |     6 |     1,120 | 3.222575 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
-| $C_7$    |     7 |     3,686 | 3.232272 | [Augmented product](../scripts/build_c7_products.py)          |
-| $C_7$    |    10 |   134,753 | 3.258021 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
-| $C_{11}$ |     6 |    21,913 | 5.289935 | [Six products](../scripts/build_c11_products.py)              |
-| $C_{11}$ |     9 | 3,245,680 | 5.290277 | [Sixteen products](../src/data/eleven.json)                   |
-| $C_{13}$ |     6 |    62,530 | 6.300109 | [Itty et al.](https://arxiv.org/abs/2607.21517)               |
-| $C_{15}$ |     4 |     2,842 | 7.301398 | [de Boer, Buys and Zuiddam](https://arxiv.org/abs/2404.16763) |
-| $C_{15}$ |     8 | 8,076,974 | 7.301399 | [Itty et al.](https://arxiv.org/abs/2607.21517v2)             |
+| Cycle    | Power |     Words |     Root | Construction                                                            |
+| -------- | ----: | --------: | -------: | ----------------------------------------------------------------------- |
+| $C_7$    |     5 |       367 | 3.257866 | [Polak and Schrijver](https://arxiv.org/abs/1808.07438)                 |
+| $C_7$    |     6 |     1,129 | 3.226876 | [Stavriianov](https://doi.org/10.5281/zenodo.22646271)                  |
+| $C_7$    |     7 |     3,756 | 3.240971 | [Itty, Rosin, & Reichman, unpublished](../public/constructions/7-7.txt) |
+| $C_7$    |     8 |    12,209 | 3.242164 | [Itty, Rosin, & Reichman, unpublished](../public/constructions/7-8.txt) |
+| $C_7$    |     9 |    39,737 | 3.243558 | [Itty, Rosin, & Reichman, unpublished](../public/constructions/7-9.txt) |
+| $C_7$    |    10 |   134,753 | 3.258021 | [Itty et al.](https://arxiv.org/abs/2607.21517)                         |
+| $C_{11}$ |     6 |    21,913 | 5.289935 | [Six products](../scripts/build_c11_products.py)                        |
+| $C_{11}$ |     9 | 3,245,680 | 5.290277 | [Sixteen products](../src/data/eleven.json)                             |
+| $C_{13}$ |     6 |    62,530 | 6.300109 | [Itty et al.](https://arxiv.org/abs/2607.21517)                         |
+| $C_{15}$ |     4 |     2,842 | 7.301398 | [de Boer, Buys and Zuiddam](https://arxiv.org/abs/2404.16763)           |
+| $C_{15}$ |     8 | 8,076,974 | 7.301399 | [Itty et al.](https://arxiv.org/abs/2607.21517v2)                       |
+
+## Checking the team’s five-product constructions
+
+The unpublished certificates for [the 11-cycle at power 8](../public/constructions/11-8.json), [the 13-cycle at power 8](../public/constructions/13-8.json) and [the 15-cycle at power 7](../public/constructions/15-7.json) each give two families of blocks. The row `AH`, for example, pairs every word in block A of the first family with every word in block H of the second.
+
+The [checker](../src/data/teamProducts.ts) verifies that each block is independent and that every pair of products has at least one position where combining the two blocks gives an independent set without duplicates. Thus the products are disjoint and mutually nonadjacent. Their sizes add to 594,052, 2,443,369 and 1,088,489 respectively. The codeword viewer indexes the same products in file order.
 
 ## Checking the ninth power of the 11-cycle
 

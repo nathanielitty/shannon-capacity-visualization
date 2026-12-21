@@ -4,6 +4,42 @@ Each row in n-d.txt is a vertex of the d-th strong power of the n-cycle.
 The coordinates start at zero. These examples give lower bounds. A witness
 alone does not establish that the set is maximum.
 
+Unpublished team constructions
+
+Itty, Rosin, & Reichman
+Nathaniel Itty, Christopher D. Rosin and Daniel Reichman
+
+File          Codewords    Construction
+7-7.txt           3,756    Seventh power
+7-8.txt          12,209    Suffix exchange
+7-9.txt          39,737    Prefix and suffix construction
+11-5.txt          4,009    Lattice construction
+11-7.txt        113,389    Five products
+11-8.json       594,052    Five products
+13-4.txt          1,563    Translation orbits
+13-8.json     2,443,369    Five products
+15-7.json     1,088,489    Five products
+
+The JSON files contain complete sets in factored form. For each label
+pair in rows, concatenate every word of the first block with every word
+of the second block. The site checks the two factors and every pair of
+products before displaying a size. A dagger in the table also marks
+products that use one of these unpublished sets.
+
+The C15 construction combines a three-coordinate set with a regrouping
+of Henry Chan Jung’s four-coordinate auxiliary construction, CC BY 4.0.
+https://doi.org/10.5281/zenodo.24981070
+https://creativecommons.org/licenses/by/4.0/
+
+Published constructions and datasets
+
+C7, power 6
+
+Oleksii Stavriianov, CC BY 4.0
+https://doi.org/10.5281/zenodo.22646271
+https://creativecommons.org/licenses/by/4.0/
+7-6.txt contains CC_6_7_1129.txt with the original rows and coordinates.
+
 C7, powers 3 and 4
 
 © 2026 Artem Oktiabrev, CC BY 4.0
@@ -27,11 +63,9 @@ https://github.com/nathanielitty/lower-bounds-for-shannon-capacity/tree/fe896607
 We renamed these files and kept their contents unchanged.
 
 7-5.txt     c7/R367.txt
-7-6.txt     CC_6_7_1120.txt
 7-10.txt    c7/CC_10_7_134753.txt
 11-3.txt    c11/R148.txt
 11-4.txt    CC_4_11_766.txt
-13-4.txt    CC_4_13_1535.txt
 13-6.txt    c13/CC_6_13_62530.txt
 15-3.txt    CC_3_15_383.txt
 15-4.txt    c15/CC_4_15_2842_base.txt
@@ -55,25 +89,14 @@ and the result of Bohman, Holzman and Natarajan for cubes.
 https://arxiv.org/abs/1504.01472
 https://doi.org/10.37236/2598
 
-C7, powers 7, 8 and 9
-
-These three sets use the product construction in Theorem 1 of Buys,
-Polak and Zuiddam with the eight pairs from Itty et al., section 3.1.
-The second factor uses two pairs in the 10-word square or in Oktiabrev’s
-33- or 108-word sets above (CC BY 4.0). We shifted the second factors,
-combined them with the 367-word construction and sorted the resulting
-words. The sizes 3,686, 12,127 and 39,652 are derived here.
-https://arxiv.org/abs/2607.29681
-https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c7_products.py
-
-C11, powers 5, 6, 7 and 9
+Derived constructions for C11, powers 6 and 9
 
 We regrouped the three-coordinate data from Buys, Polak and Zuiddam
-into eight blocks in src/data/eleven.json. Powers 5 and 7 use Theorem 1
-with the 27-word square and the 766-word set of Itty et al., respectively.
-For powers 6 and 9 we used the product schedules in nodes n1 and n2 of
-Zach Sparks’ certificate. These give 21,913 and 3,245,680 words. The site
-stores the ninth power as sixteen disjoint products.
+into eight blocks in src/data/eleven.json. We used the product schedules
+in nodes n1 and n2 of Zach Sparks’ certificate. They give 21,913 and
+3,245,680 words. The site stores the ninth power as sixteen disjoint
+products.
+https://arxiv.org/abs/2607.29681
 
 Copyright (c) 2026 Pjotr Buys, Sven Polak, Jeroen Zuiddam. All rights reserved.
 Apache License 2.0. See Apache-2.0.txt in this directory.

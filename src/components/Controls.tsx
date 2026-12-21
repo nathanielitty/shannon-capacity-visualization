@@ -2,6 +2,7 @@ import { Check, RotateCcw, Download, ExternalLink, List, Upload } from 'lucide-r
 import { type Construction, defaultConstruction } from '../data/catalog'
 import type { Vertex } from '../math/cycles'
 import { downloadText, formatVertices } from '../sat/encoding'
+import { boundFor, usesTeamResult } from '../data/bounds'
 import { count, decimal, Stepper, cycles, powers } from './common'
 
 export interface Graph {
@@ -95,21 +96,28 @@ export default function Controls({
         )}
         {source && (
           <div className="attribution">
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={'Source, ' + source.source}
-              title={source.source}
-            >
-              {source.source} <ExternalLink />
-            </a>
+            <span>
+              {source.status} ·{' '}
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={'Source, ' + source.source}
+                title={source.source}
+              >
+                {source.source} <ExternalLink />
+              </a>
+            </span>
           </div>
         )}
         {!custom && !source && (
           <div className="attribution">
             <a href={size ? '#sets' : '#codewords'}>
-              {size ? 'Product factors' : 'Set too large to draw. View codewords'}
+              {size
+                ? usesTeamResult(boundFor(n, d))
+                  ? 'Product with unpublished team data'
+                  : 'Product factors'
+                : 'Set too large to draw. View codewords'}
             </a>
           </div>
         )}

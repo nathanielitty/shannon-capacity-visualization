@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { verify } from '../math/cycles'
 import { formatVertices } from '../sat/encoding'
-import { catalog, elevenNinth, fifteenEighth } from './catalog'
+import { constructions } from './catalog'
 import eleven from './eleven.json'
 import {
   boundFor,
@@ -19,7 +19,6 @@ import {
 describe('lower bounds', () => {
   it('covers each power with the best direct construction or split into two powers', () => {
     expect(bounds.flat()).toHaveLength(60)
-    const constructions = [...catalog, elevenNinth, fifteenEighth]
     for (const { n, d, size, parts } of bounds.flat()) {
       expect(parts.every((part) => part.n === n && constructions.includes(part))).toBe(true)
       expect(parts.reduce((total, part) => total + part.d, 0)).toBe(d)
@@ -68,11 +67,11 @@ describe('lower bounds', () => {
 })
 
 describe('C11 product certificates', () => {
-  it('propagates the improved witnesses to powers eight and ten', () => {
+  it('selects the strongest verified C11 sets and their products', () => {
     expect([5, 6, 7, 8, 9, 10].map((d) => boundFor(11, d).size)).toEqual([
-      4_002, 21_913, 113_380, 592_296, 3_245_680, 16_785_358,
+      4_009, 21_913, 113_389, 594_052, 3_245_680, 16_785_358,
     ])
-    expect(boundFor(11, 8).parts.map((c) => c.d)).toEqual([5, 3])
+    expect(boundFor(11, 8).parts.map((c) => c.d)).toEqual([8])
     expect(boundFor(11, 10).parts.map((c) => c.d)).toEqual([6, 4])
   })
 

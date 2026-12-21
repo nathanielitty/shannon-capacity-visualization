@@ -7,21 +7,11 @@ Look up an independent set for every odd cycle from $C_5$ through $C_{15}$ at po
 ## Finding a set
 
 - Choose **Cycle length** and **Strong power**, or use **All lower bounds** to pick a table entry. The default is the seventh power of the seven-cycle. Select a highlighted vertex to read its coordinates.
-- **View** opens the actual codewords. TXT files contain one word per line. Above 150,000 words, the viewer reads one page at a time and a self-contained Python download prints the complete set. Redirect output to a file on a disk with enough free space.
+- **Codewords** opens the set and its download. TXT files contain one word per line. Above 150,000 words, the viewer reads one page at a time and a self-contained Python download prints the complete set. Redirect output to a file on a disk with enough free space.
 - **Shannon capacity** links reported bounds to the constructions that give them. The last column lists the highest rate among the sets checked here at powers 1 through 10. Select a rate to open its codewords.
 - **Graph** and **Table** show the same section. The expand icon opens the full Explorer for sets up to 150,000 words. Larger products still support both views, paging and a complete download as a Python generator.
 
-## Graph files
-
-The dense adjacency matrix is a headerless CSV for graphs up to 2,500 vertices. Rows and columns use lexicographic order on zero-based tuples, with the last coordinate varying fastest. The diagonal is zero. The [Python 3 generator](public/odd_cycle.py) uses only the standard library and also works outside the lookup range.
-
-```sh
-python3 public/odd_cycle.py 7 3 > edges.csv
-python3 public/odd_cycle.py 7 3 --vertices > vertices.csv
-python3 public/odd_cycle.py 7 3 --matrix > matrix.csv
-```
-
-Each undirected edge appears once. Vertex IDs start at zero. For large powers, query individual words with `neighbors(n, word)`. A full matrix takes about $2n^{2d}$ bytes even when very few entries are nonzero.
+**Adjacency matrix** appears for graphs with at most 2,500 vertices. It opens a preview with a headerless CSV download. Rows and columns follow lexicographic order on zero-based tuples, with the last coordinate varying fastest. The diagonal is zero.
 
 ## Run locally
 
@@ -64,7 +54,7 @@ Choose **Check a set**, set the cycle length and power, then paste one vertex pe
 
 The checker rejects duplicates, out-of-range coordinates and adjacent pairs. A valid set of size $m$ in power $d$ gives the lower bound $m^{1/d}$ on Shannon capacity. **Verified** means the set is independent. The [mathematical notes](docs/mathematics.md) explain why proving optimality takes another argument.
 
-Choose **let me know** at the foot of either page to find the contact address. Email the complete set or a link to it, the cycle and power, and the source. For a checked set that improves the listed size, **Suggest this bound** prepares a text file to attach. The checker never transmits the coordinates.
+Choose **Contact me** at the foot of either page to find the contact address. Email the complete set or a link to it, the cycle and power, and the source. For a checked set that improves the listed size, **Suggest this bound** prepares a text file to attach. The checker never transmits the coordinates.
 
 Maintainers should accept a new bound only after obtaining the full set, checking the claimed size, verifying independence and confirming its provenance. The website never publishes submissions automatically.
 
@@ -104,11 +94,8 @@ After deployment, check that `/robots.txt` and `/.well-known/security.txt` retur
 
 The [capacity reports](src/data/reports.ts) are a snapshot from 20 December 2026. The site separates reported results from local sets and flags provisional claims. The linked sources describe the evidence and any limitations. A finite list cannot guarantee that a newer construction has not appeared.
 
-The [mathematical notes](docs/mathematics.md) cover the product constructions. To rebuild the C₇ and C₁₁ coordinate files from their public inputs, run these commands at the repository root with Python 3.10 or later. Both scripts check independence before writing.
+**Unpublished** identifies the team constructions of Itty, Rosin, & Reichman. The dagger in **All lower bounds** marks both these sets and any products that use them. **Published** links to a public paper or dataset. **Derived** identifies sizes extracted from a public certificate. The site checks independence and cardinality separately from publication status.
 
-```sh
-python3 scripts/build_c7_products.py --output /tmp/odd-cycle-sets
-python3 scripts/build_c11_products.py --output /tmp/odd-cycle-sets
-```
+The team’s [3,756 words for the seventh power of the seven-cycle](public/constructions/7-7.txt) are available as plain text. Larger constructions use [compact product certificates](src/data/teamProducts.ts). The [mathematical notes](docs/mathematics.md) explain how to verify them.
 
-The catalog includes constructions from Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman, [Improved lower bounds for the Shannon capacity of odd cycles](https://arxiv.org/abs/2607.21517). The 33- and 108-word examples use [Artem Oktiabrev’s data](https://doi.org/10.5281/zenodo.22979509) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [data credits](public/constructions/credits.txt) for the full provenance and format changes. The [mathematical notes](docs/mathematics.md) explain how to verify the compressed eighth-power construction for the 15-cycle.
+The catalog includes constructions from Nathaniel Itty, Christopher D. Rosin, Chase Carstensen and Daniel Reichman, [Improved lower bounds for the Shannon capacity of odd cycles](https://arxiv.org/abs/2607.21517). The 33- and 108-word examples use [Artem Oktiabrev’s data](https://doi.org/10.5281/zenodo.22979509) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [data credits](public/constructions/credits.txt) for the full provenance and format changes.

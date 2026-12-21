@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { adjacencyCSV } from './matrix'
 
 function python(...args: string[]) {
-  return execFileSync('python3', ['public/odd_cycle.py', ...args], { encoding: 'utf8' })
+  return execFileSync('python3', ['scripts/odd_cycle.py', ...args], { encoding: 'utf8' })
 }
 
 describe('adjacency downloads', () => {
@@ -49,7 +49,7 @@ describe('adjacency downloads', () => {
       [
         '-B',
         '-c',
-        `from public.odd_cycle import neighbors
+        `from scripts.odd_cycle import neighbors
 for word in ([1, 2], iter([1, 2])):
     print(*sorted(neighbors(5, word)))`,
       ],

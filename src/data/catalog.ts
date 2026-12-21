@@ -9,6 +9,7 @@ export interface Construction {
   name: string
   source: string
   url: string
+  status: 'Published' | 'Unpublished' | 'Derived'
   /** Small examples are available at first paint. */
   vertices?: Vertex[]
 }
@@ -16,9 +17,10 @@ export interface Construction {
 export const references = {
   survey: { source: 'Mathew & Östergård', url: 'https://arxiv.org/abs/1504.01472' },
   itty: { source: 'Itty et al.', url: 'https://arxiv.org/abs/2607.21517' },
-  bpz: {
-    source: 'Derived from Buys, Polak & Zuiddam',
-    url: 'https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c7_products.py',
+  stavriianov: { source: 'O. Stavriianov', url: 'https://doi.org/10.5281/zenodo.22646271' },
+  team: {
+    source: 'Itty, Rosin, & Reichman',
+    url: import.meta.env.BASE_URL + 'constructions/credits.txt',
   },
   polak: { source: 'Polak & Schrijver', url: 'https://arxiv.org/abs/1808.07438' },
   oktiabrev: { source: 'Artem Oktiabrev', url: 'https://doi.org/10.5281/zenodo.22979509' },
@@ -26,12 +28,8 @@ export const references = {
   bohman: { source: 'Bohman et al.', url: 'https://doi.org/10.37236/2598' },
   baumert: { source: 'Baumert et al.', url: 'https://arxiv.org/pdf/2607.21517#page=14' },
   sparks: {
-    source: 'Derived from Sparks',
+    source: 'Z. Sparks',
     url: 'https://github.com/zpsparks2026/falsifai-c11-shannon-capacity/blob/943623aa0a4b401e03608f02ffb0b1026673ce4c/certificate.json',
-  },
-  bpzMixed: {
-    source: 'Derived from Buys, Polak & Zuiddam',
-    url: 'https://github.com/nathanielitty/shannon-capacity-visualization/blob/main/scripts/build_c11_products.py',
   },
 }
 
@@ -43,7 +41,9 @@ function construction(
   reference: keyof typeof references,
   vertices?: Vertex[],
 ): Construction {
-  return { id: `${n}-${d}`, n, d, size, name, ...references[reference], vertices }
+  const status =
+    reference === 'team' ? 'Unpublished' : reference === 'sparks' ? 'Derived' : 'Published'
+  return { status, id: `${n}-${d}`, n, d, size, name, ...references[reference], vertices }
 }
 
 function cycle(n: number): Vertex[] {
@@ -109,7 +109,7 @@ function thirteenCube(): Vertex[] {
 
 const sevenFifth = construction(7, 5, 367, 'Circular graph construction', 'polak')
 
-const sevenSeventh = construction(7, 7, 3686, 'Augmented product', 'bpz')
+const sevenSeventh = construction(7, 7, 3756, 'Seven-coordinate construction', 'team')
 
 export const defaultConstruction = sevenSeventh
 
@@ -121,22 +121,22 @@ export const catalog: Construction[] = [
   construction(7, 3, 33, 'Cyclic layers', 'oktiabrev', cube),
   construction(7, 4, 108, 'Fixed-cardinality annealing', 'oktiabrev'),
   sevenFifth,
-  construction(7, 6, 1120, 'Sixth power', 'itty'),
+  construction(7, 6, 1129, 'Sixth power', 'stavriianov'),
   sevenSeventh,
-  construction(7, 8, 12127, 'Augmented product', 'bpz'),
-  construction(7, 9, 39652, 'Augmented product', 'bpz'),
+  construction(7, 8, 12209, 'Suffix exchange', 'team'),
+  construction(7, 9, 39737, 'Prefix and suffix construction', 'team'),
   construction(7, 10, 134753, 'Augmented product', 'itty'),
   ...firstPowers(9),
   construction(9, 3, 81, 'Linear code', 'survey', nineCube()),
   ...firstPowers(11),
   construction(11, 3, 148, 'Cubic packing', 'baumert'),
   construction(11, 4, 766, 'Fourth power', 'itty'),
-  construction(11, 5, 4_002, 'Augmented product', 'bpzMixed'),
+  construction(11, 5, 4_009, 'Lattice construction', 'team'),
   construction(11, 6, 21_913, 'Union of six products', 'sparks'),
-  construction(11, 7, 113_380, 'Augmented product', 'bpzMixed'),
+  construction(11, 7, 113_389, 'Union of five products', 'team'),
   ...firstPowers(13),
   construction(13, 3, 247, 'Nineteen lines', 'bohman', thirteenCube()),
-  construction(13, 4, 1535, 'Fourth power', 'itty'),
+  construction(13, 4, 1563, 'Translation orbits', 'team'),
   construction(13, 6, 62530, 'Matrix construction', 'itty'),
   ...firstPowers(15),
   construction(15, 3, 383, 'Cubic packing', 'itty'),
@@ -174,4 +174,11 @@ export const fifteenExtra = {
   ...construction(15, 8, 22730, 'Additional words', 'itty'),
   id: '15-8-extra',
 }
+export const teamProducts = [
+  construction(11, 8, 594_052, 'Union of five products', 'team'),
+  construction(13, 8, 2_443_369, 'Union of five products', 'team'),
+  construction(15, 7, 1_088_489, 'Union of five products', 'team'),
+]
+
+export const constructions = [...catalog, elevenNinth, fifteenEighth, ...teamProducts]
 export const witnessFiles = [...catalog, fifteenBase, fifteenExtra]

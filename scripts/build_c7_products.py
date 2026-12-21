@@ -1,4 +1,6 @@
-"""Reproduce and verify the C7 powers 7, 8 and 9 using only public factors.
+"""Reproduce the earlier C7 products at powers 7, 8 and 9 from public factors.
+
+The catalog now uses larger unpublished sets at all three powers.
 
 Run from the project root with Python 3.10 or later. By default the files
 are written to the current directory. Use --output to choose another one.
@@ -104,6 +106,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="Project directory")
     parser.add_argument("--output", type=Path, default=Path.cwd(), help="Output directory")
     args = parser.parse_args()
+    if args.output.resolve() == (args.root / "public/constructions").resolve():
+        parser.error("Choose a separate output directory to preserve the larger catalog sets.")
     args.output.mkdir(parents=True, exist_ok=True)
     public = args.root / "public/constructions"
     base = five(read(public / "7-5.txt"))
