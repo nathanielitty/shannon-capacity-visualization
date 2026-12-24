@@ -286,15 +286,6 @@
   background: var(--bg);
   border: 1px solid var(--text);
 }
-.cycle-graph .member {
-  background: var(--accent);
-  color: var(--paper);
-  border-color: var(--accent);
-}
-.cycle-graph button[aria-pressed='true'] {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
 .cycle-line {
   width: min(100%, 580px);
   display: flex;

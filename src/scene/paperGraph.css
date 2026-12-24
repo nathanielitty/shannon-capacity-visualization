@@ -27,6 +27,7 @@
 .paper-network.tracing path {
   opacity: 0.17;
 }
+.paper-network path.conflict,
 .paper-network.tracing .incident {
   stroke: var(--accent);
   stroke-width: 1.65;
@@ -53,18 +54,23 @@
   background: var(--bg);
   border-radius: 50%;
 }
-.paper-vertices .member span {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--paper);
+.paper-vertices .member span,
+.cycle-graph button.member {
+  background: var(--tile);
+  color: var(--text);
+  outline: 1.5px solid var(--text);
+  outline-offset: clamp(1px, 0.38cqi, 3px);
   font-weight: 600;
 }
 .paper-vertices .neighbor span {
   border: 2px solid var(--accent);
 }
-.paper-vertices .tracked span {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+.paper-vertices button[aria-pressed='true'] span,
+.cycle-graph button[aria-pressed='true'] {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  outline-color: var(--accent);
 }
 .dense .paper-vertices button {
   width: calc(75% / var(--size));
@@ -218,7 +224,8 @@
     font-size: 0;
     width: 40%;
   }
-  .dense .paper-vertices button.tracked:after {
+  .dense .paper-vertices button.tracked:after,
+  .dense .paper-vertices button[aria-pressed='true']:focus:after {
     content: attr(data-coordinates);
     position: absolute;
     bottom: 95%;

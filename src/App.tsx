@@ -1,6 +1,7 @@
 import { Activity, useEffect, useMemo, useState, useLayoutEffect, useRef } from 'react'
 import { ArrowUpRight, FileText, Moon, Sun } from 'lucide-react'
-import { boundFor, cycles, loadBound, powers, wordSet, type WordSet } from './data/bounds'
+import { boundFor, cycles, powers, wordSet } from './data/bounds'
+import { useConstruction } from './data/useConstruction'
 import { defaultConstruction, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
@@ -38,6 +39,7 @@ function route() {
   return {
     tab,
     bound,
+    satBound: valid ? bound : boundFor(7, 4),
     full: hash === 'figure',
     showWords: hash === 'codewords',
     initialLayer,
@@ -66,30 +68,15 @@ function ThemeToggle() {
 }
 
 export default function App() {
-  const [{ tab, bound, full, showWords, initialLayer, initialTable }, setRoute] = useState(route)
+  const [{ tab, bound, satBound, full, showWords, initialLayer, initialTable }, setRoute] =
+    useState(route)
   const { n, d } = bound
-  const [loaded, setLoaded] = useState<{ bound: typeof bound; words?: WordSet }>()
   const [custom, setCustom] = useState<{ n: number; d: number; vertices: Vertex[] }>()
   const [revision, bump] = useState(0)
   const [dialog, setDialog] = useState<'update' | 'check'>()
-  const checked = loaded?.bound === bound
-  const words = checked ? loaded.words : undefined
   const own = custom?.n === n && custom.d === d ? custom : undefined
+  const { checked, words, retry } = useConstruction(bound, tab === 'sets' && !own)
   const edited = useMemo(() => own && wordSet([own.vertices]), [own])
-  const needsSet = tab !== 'bounds' && !checked && !own
-  useEffect(() => {
-    if (!needsSet) return
-    const controller = new AbortController()
-    loadBound(bound, controller.signal).then(
-      (words) => {
-        if (!controller.signal.aborted) setLoaded({ bound, words })
-      },
-      () => {
-        if (!controller.signal.aborted) setLoaded({ bound })
-      },
-    )
-    return () => controller.abort()
-  }, [bound, needsSet])
 
   useEffect(() => {
     function change() {
@@ -195,19 +182,17 @@ export default function App() {
             choose={choose}
             check={() => setDialog('check')}
             update={() => setDialog('update')}
-            retry={() => setLoaded(undefined)}
+            retry={retry}
             onEdit={(vertices) => setCustom({ n, d, vertices })}
           />
         </Activity>
       )}
       {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
-      {tab === 'sat' && (words || own) && (
+      {tab === 'sat' && (
         <Verify
-          key={n + '-' + d}
-          n={n}
-          d={d}
-          vertices={own?.vertices ?? words?.vertices ?? []}
-          size={own?.vertices.length ?? words?.size ?? 1}
+          key={satBound.n + '-' + satBound.d}
+          initial={own ? bound : satBound}
+          current={edited ?? (satBound === bound ? words : undefined)}
           onOpen={onOpen}
         />
       )}
@@ -220,21 +205,6 @@ export default function App() {
           close={() => setDialog(undefined)}
         />
       )}
-      {tab === 'sat' &&
-        !own &&
-        !words &&
-        (checked ? (
-          <div className="loading" role="alert">
-            Could not verify this construction.
-            <button className="link-btn" onClick={() => setLoaded(undefined)}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <div className="loading" role="status">
-            Checking construction…
-          </div>
-        ))}
     </>
   )
 }

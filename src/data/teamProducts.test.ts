@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { teamProducts, references } from './catalog'
+import { constructions, teamProducts, references } from './catalog'
 import { bounds, boundFor, usesTeamResult, loadBound } from './bounds'
 import { checkProducts } from './teamProducts'
 import { verify } from '../math/cycles'
@@ -9,6 +9,14 @@ afterEach(() => vi.unstubAllGlobals())
 const file = (id: string) => readFile('public/constructions/' + id + '.json', 'utf8')
 
 describe('unpublished team constructions', () => {
+  it('dates only the team constructions, including their product certificates', () => {
+    const team = constructions.filter((c) => c.status === 'Unpublished')
+    expect(team).toHaveLength(9)
+    for (const c of team) {
+      expect(new Date(c.found!).toISOString().slice(0, 10)).toBe(c.found)
+    }
+    expect(constructions.filter((c) => c.found)).toEqual(team)
+  })
   it('attributes direct sets and products without claiming credit for published factors', () => {
     expect(references.team.source).toBe('Itty, Rosin, & Reichman')
     expect(

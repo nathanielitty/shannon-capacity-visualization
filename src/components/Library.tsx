@@ -5,7 +5,6 @@ import {
   cycles,
   powers,
   productScript,
-  usesTeamResult,
   type Bound,
   type WordSet,
 } from '../data/bounds'
@@ -42,8 +41,25 @@ export function Disclaimer({ update }: UpdateProps) {
   )
 }
 
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+function ConstructionDate({ date }: { date: string }) {
+  return (
+    <>
+      {' '}
+      · <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
+    </>
+  )
+}
+
 export function Source(bound: Bound) {
   const { parts } = bound
+  const teamFactor = parts.find((part) => part.found)
   if (parts.length > 1)
     return (
       <>
@@ -54,12 +70,22 @@ export function Source(bound: Bound) {
             <a href={`?graph=${part.id}#sets`}>{count(part.size)}</a>
           </span>
         ))}
-        {usesTeamResult(bound) && (
-          <span className="team-credit">{references.team.source} (unpublished factor)</span>
+        {teamFactor?.found && (
+          <span className="team-credit">
+            <Power {...teamFactor} /> by {teamFactor.source}
+            <ConstructionDate date={teamFactor.found} />
+          </span>
         )}
       </>
     )
-  const { url, source, status } = parts[0]
+  const { url, source, status, found } = parts[0]
+  if (found)
+    return (
+      <span>
+        {source}
+        <ConstructionDate date={found} />
+      </span>
+    )
   return (
     <span>
       {url ? (
@@ -179,11 +205,15 @@ export function Capacity({ update }: UpdateProps) {
 }
 
 export function Selector({
+  id,
+  disabled,
   label,
   value,
   options,
   set,
 }: {
+  id?: string
+  disabled?: boolean
   label: string
   value: number
   options: number[]
@@ -194,7 +224,8 @@ export function Selector({
       {label}
       <span>
         <select
-          id={label === 'Cycle length' ? 'cycle-length' : 'strong-power'}
+          id={id}
+          disabled={disabled}
           className="field"
           value={value}
           onChange={(e) => set(Number(e.target.value))}

@@ -47,6 +47,27 @@ describe('decision worker', () => {
     expect(await send({ problem, catalogBase })).toHaveProperty('error')
   })
 
+  it('checks translated witnesses and distinguishes a maximal set from a maximum', async () => {
+    const data = await readFile('public/constructions/7-4.txt', 'utf8')
+    const candidate = data
+      .trim()
+      .split('\n')
+      .map((row) => row.split(' ').map(Number))
+    const origin = [0, 0, 0, 0]
+    expect(candidate).not.toContainEqual(origin)
+    const shifted = await send({ problem: { ...problem, pinned: [origin] }, candidate })
+    expect(shifted).toMatchObject({
+      result: { status: 'sat', vertices: expect.arrayContaining([origin]) },
+    })
+    expect(await upload(shifted)).toEqual(shifted)
+
+    const larger = { ...problem, k: 109 }
+    const proof = await send({ problem: { ...larger, pinned: candidate } })
+    expect(proof).toMatchObject({ result: { status: 'unsat', proof: { kind: 'tree' } } })
+    expect(await upload(proof)).toEqual(proof)
+    expect(await send({ problem: larger })).toMatchObject({ result: { status: 'unknown' } })
+  })
+
   it('falls back to a bounded decision when the catalog is offline', async () => {
     fetchCatalog.mockRejectedValueOnce(new Error('offline'))
     const checked = await send({ problem: { ...problem, k: 1 }, catalogBase })

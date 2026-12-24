@@ -2,6 +2,7 @@ import { adjacent, verify } from '../math/cycles'
 import { vertexFromId, vertexId } from './encoding'
 import {
   MAX_SEARCH_NODES,
+  searchNodeLimit,
   MAX_SEARCH_VERTICES,
   validProblem,
   type Problem,
@@ -70,11 +71,7 @@ export function solve(problem: Problem, budget = MAX_SEARCH_NODES): Result {
   const steps: Step[] = []
   let nodes = 0
   // Limit both search time and certificate size as the graph grows.
-  const limit = Math.min(
-    Math.floor(budget),
-    MAX_SEARCH_NODES,
-    Math.floor(120_000_000 / (size * size)),
-  )
+  const limit = Math.min(Math.floor(budget), searchNodeLimit(size))
 
   function visit(candidates: number[]): Result['status'] {
     if (!(nodes < limit)) return 'unknown'

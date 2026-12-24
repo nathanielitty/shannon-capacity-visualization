@@ -65,8 +65,20 @@ export function Parameters({ bound, words, custom, choose, failed, retry, open }
   return (
     <section className="lookup-fields" aria-label="Independent set">
       <div className="lookup-params">
-        <Selector label="Cycle length" value={n} options={cycles} set={(x) => choose(x, d)} />
-        <Selector label="Strong power" value={d} options={powers} set={(x) => choose(n, x)} />
+        <Selector
+          id="cycle-length"
+          label="Cycle length"
+          value={n}
+          options={cycles}
+          set={(x) => choose(x, d)}
+        />
+        <Selector
+          id="strong-power"
+          label="Strong power"
+          value={d}
+          options={powers}
+          set={(x) => choose(n, x)}
+        />
       </div>
       <div className="result" aria-live="polite">
         {words ? (

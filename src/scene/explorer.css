@@ -82,7 +82,7 @@
   outline-offset: -1px;
 }
 .layer-panel button[aria-pressed='true'] svg {
-  color: inherit;
+  color: var(--text);
 }
 .layer-panel button:focus-visible {
   outline: 2px solid var(--accent);

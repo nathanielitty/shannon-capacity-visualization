@@ -1,8 +1,8 @@
 import type { Vertex } from '../math/cycles'
 import { catalog, loadVertices } from '../data/catalog'
-import { maxImportVertices, parseWitness } from './encoding'
+import { maxImportVertices, parseWitness, vertexId } from './encoding'
 import { verifyResult, type Problem, type Result } from './proof'
-import { solve } from './solve'
+import { MAX_SEARCH_VERTICES, solve } from './solve'
 
 export type CheckRequest = {
   problem: Problem
@@ -64,6 +64,30 @@ async function readFile(file: File, current: Problem): Promise<CheckedResult> {
   return { problem: current, result: { status: 'sat', vertices, nodes: 0 } }
 }
 
+// Translation modulo n preserves adjacency. Try each alignment of the first
+// pin to a known word before searching, and recheck the result independently.
+function withPins(candidate: Vertex[], { n, d, pinned = [] }: Problem) {
+  if (!pinned.length || candidate === pinned) return candidate
+  const ids = new Set(candidate.map((v) => vertexId(v, n)))
+  if (pinned.every((v) => ids.has(vertexId(v, n)))) return candidate
+  if (n ** d > MAX_SEARCH_VERTICES || pinned.length > candidate.length) return
+  for (const word of candidate) {
+    const delta = word.map((x, i) => (pinned[0][i] - x + n) % n)
+    if (
+      pinned.every((v) =>
+        ids.has(
+          vertexId(
+            v.map((x, i) => (x - delta[i] + n) % n),
+            n,
+          ),
+        ),
+      )
+    ) {
+      return candidate.map((v) => v.map((x, i) => (x + delta[i]) % n))
+    }
+  }
+}
+
 async function decide({ problem, candidate, catalogBase }: CheckRequest): Promise<CheckedResult> {
   const { n, d, k, pinned } = problem
   if (!candidate && catalogBase && !pinned?.length) {
@@ -71,9 +95,10 @@ async function decide({ problem, candidate, catalogBase }: CheckRequest): Promis
     // A failed fetch leaves the local decision procedure available offline.
     if (known) candidate = await loadVertices(known, catalogBase).catch(() => undefined)
   }
+  const witness = candidate && withPins(candidate, problem)
   return {
     problem,
-    result: candidate ? { status: 'sat', vertices: candidate, nodes: 0 } : solve(problem),
+    result: witness ? { status: 'sat', vertices: witness, nodes: 0 } : solve(problem),
   }
 }
 

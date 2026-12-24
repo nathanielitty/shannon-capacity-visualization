@@ -12,6 +12,32 @@ async function download(page: Page, name: string) {
   return readFile(await file.path(), 'utf8')
 }
 
+test('keeps set members neutral on load and uses a solid fill only after selection', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const graph = page.locator('.paper-vertices')
+  const members = graph.locator('.member')
+  const accentCount = () =>
+    graph.locator('button span').evaluateAll((nodes) => {
+      const sample = document.createElement('span')
+      sample.style.color = 'var(--accent)'
+      document.body.appendChild(sample)
+      const accent = getComputedStyle(sample).color
+      sample.remove()
+      return nodes.filter((node) => getComputedStyle(node).backgroundColor === accent).length
+    })
+  await expect(members).toHaveCount(3)
+  await expect(graph.locator('[aria-pressed=true]')).toHaveCount(0)
+  expect(await accentCount()).toBe(0)
+  await members.first().click()
+  await expect(graph.locator('[aria-pressed=true]')).toHaveCount(1)
+  await expect.poll(accentCount).toBe(1)
+  await page.reload()
+  await expect(members).toHaveCount(3)
+  expect(await accentCount()).toBe(0)
+})
+
 test('looks up a power, downloads a checked witness and exports an identical matrix from Python', async ({
   page,
 }) => {
@@ -21,7 +47,7 @@ test('looks up a power, downloads a checked witness and exports an identical mat
   )
   await expect(page.locator('header')).not.toContainText('Odd Cycles')
   await expect(page.locator('.bound-formula')).toContainText('≥ 3,756')
-  await expect(page.locator('.byline')).toHaveText('Itty, Rosin, & Reichman (unpublished)')
+  await expect(page.locator('.byline')).toHaveText('Itty, Rosin, & Reichman · 14 Dec 2026')
   await expect(button(page, 'Adjacency matrix')).toHaveCount(0)
   await expect(page.getByText('Graph generator')).toHaveCount(0)
   await expect(page.getByLabel('Strong power')).toHaveValue('7')
@@ -236,9 +262,7 @@ test('distinguishes a team certificate, a product using it and a public derivati
   page,
 }) => {
   await page.goto('/?graph=15-9#sets')
-  await expect(page.locator('.byline')).toContainText(
-    'Itty, Rosin, & Reichman (unpublished factor)',
-  )
+  await expect(page.locator('.byline')).toContainText('Itty, Rosin, & Reichman · 18 Dec 2026')
   await button(page, 'Independence numbers').click()
   await expect(page.getByRole('dialog')).toContainText('lower bound on the independence number')
   await expect(page.locator('.all-bounds button')).toHaveCount(60)
@@ -246,7 +270,7 @@ test('distinguishes a team certificate, a product using it and a public derivati
   await page.getByRole('button', { name: /C13 power 8, 2,443,369 codewords, lower bound/ }).click()
   await expect(page.locator('.bound-formula')).toContainText('2,443,369')
   await button(page, 'Codewords').click()
-  await expect(page.getByRole('dialog')).toContainText('Itty, Rosin, & Reichman (unpublished)')
+  await expect(page.getByRole('dialog')).toContainText('Itty, Rosin, & Reichman · 18 Dec 2026')
   await expect(page.locator('.codewords button')).toHaveCount(36)
   await page.keyboard.press('Escape')
   await page.goto('/?graph=11-9#sets')

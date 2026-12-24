@@ -8,6 +8,8 @@ export interface Construction {
   size: number
   source: string
   url?: string
+  /** Date of this specific witness in the team’s research notes or search log. */
+  found?: string
   status: 'Published' | 'Unpublished' | 'Derived'
   /** Small examples are available at first paint. */
   vertices?: Vertex[]
@@ -39,6 +41,10 @@ function construction(
   const status =
     reference === 'team' ? 'Unpublished' : reference === 'sparks' ? 'Derived' : 'Published'
   return { status, id: `${n}-${d}`, n, d, size, ...references[reference], vertices }
+}
+
+function teamSet(n: number, d: number, size: number, found: string): Construction {
+  return { ...construction(n, d, size, 'team'), found }
 }
 
 function cycle(n: number): Vertex[] {
@@ -104,7 +110,7 @@ function thirteenCube(): Vertex[] {
 
 const sevenFifth = construction(7, 5, 367, 'polak')
 
-const sevenSeventh = construction(7, 7, 3756, 'team')
+const sevenSeventh = teamSet(7, 7, 3756, '2026-12-14')
 
 export const defaultConstruction = sevenSeventh
 
@@ -118,20 +124,20 @@ export const catalog: Construction[] = [
   sevenFifth,
   construction(7, 6, 1129, 'stavriianov'),
   sevenSeventh,
-  construction(7, 8, 12209, 'team'),
-  construction(7, 9, 39737, 'team'),
+  teamSet(7, 8, 12209, '2026-12-18'),
+  teamSet(7, 9, 39737, '2026-12-12'),
   construction(7, 10, 134753, 'itty'),
   ...firstPowers(9),
   construction(9, 3, 81, 'survey', nineCube()),
   ...firstPowers(11),
   construction(11, 3, 148, 'baumert'),
   construction(11, 4, 766, 'itty'),
-  construction(11, 5, 4_009, 'team'),
+  teamSet(11, 5, 4_009, '2026-11-08'),
   construction(11, 6, 21_913, 'sparks'),
-  construction(11, 7, 113_389, 'team'),
+  teamSet(11, 7, 113_389, '2026-12-18'),
   ...firstPowers(13),
   construction(13, 3, 247, 'bohman', thirteenCube()),
-  construction(13, 4, 1563, 'team'),
+  teamSet(13, 4, 1563, '2026-12-12'),
   construction(13, 6, 62530, 'itty'),
   ...firstPowers(15),
   construction(15, 3, 383, 'itty'),
@@ -170,9 +176,9 @@ export const fifteenExtra = {
   id: '15-8-extra',
 }
 export const teamProducts = [
-  construction(11, 8, 594_052, 'team'),
-  construction(13, 8, 2_443_369, 'team'),
-  construction(15, 7, 1_088_489, 'team'),
+  teamSet(11, 8, 594_052, '2026-12-20'),
+  teamSet(13, 8, 2_443_369, '2026-12-18'),
+  teamSet(15, 7, 1_088_489, '2026-12-18'),
 ]
 
 export const constructions = [...catalog, elevenNinth, fifteenEighth, ...teamProducts]

@@ -23,6 +23,43 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/?graph=7-3#sat')
 })
 
+test('opens C7 power 4 by default and uses the same pins for checking, export and replay', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'SAT', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Power', exact: true })).toHaveValue('4')
+  await expect(page.getByLabel('Target k')).toHaveValue('108')
+  const board = page.locator('.pin-board')
+  await expect(board.locator('.member')).toHaveCount(2)
+  await expect(board.locator('[aria-pressed=true]')).toHaveCount(0)
+  const check = page.getByRole('button', { name: 'Check target' })
+  const origin = board.locator('[data-coordinates="00"]')
+  await origin.click()
+  await check.click()
+  await expect(page.locator('.sat-outcome')).toContainText('108 distinct vertices')
+  await expect(origin).toHaveAttribute('aria-pressed', 'true')
+  await expect(origin).toHaveClass(/member/)
+  await board.locator('[data-coordinates="10"]').click()
+  await expect(board.locator('path.conflict')).toHaveCount(1)
+  await check.click()
+  const verdict = page.getByRole('heading', { name: 'UNSAT with these pins' })
+  await expect(verdict).toBeVisible()
+  const proof = await download(page, 'Save proof')
+  const cnf = await download(page, 'Download DIMACS CNF')
+  expect(cnf).toContain('p cnf 250153 589253\n')
+  expect(cnf).toContain('\n1 0\n344 0\n')
+  await board.getByRole('button', { name: 'Clear 2 pins' }).click()
+  await expect(verdict).toBeHidden()
+  await loadResult(page, proof)
+  await expect(verdict).toBeVisible()
+  await expect(board.locator('[aria-pressed=true]')).toHaveCount(2)
+  await board.getByRole('button', { name: 'Clear 2 pins' }).click()
+  await page.getByLabel('Target k').fill('109')
+  await check.click()
+  await expect(page.getByRole('heading', { name: 'Undecided' })).toBeVisible()
+})
+
 test('checks a catalog witness and opens that construction on the graph', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Cycle length', exact: true }).selectOption('9')
   await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('2')
@@ -106,5 +143,14 @@ test('leaves both endpoints of the example unselected until activated', async ({
   }
   await expect(page.locator('.sat-clause-state')).toContainText('The clause fails')
   await a.click()
-  await expect(page.locator('.sat-clause-state')).toContainText('satisfied')
+  await expect(page.locator('.sat-clause-state')).toContainText('Pinning x₂ forces x₁ to be false.')
+  await expect(page.getByRole('button', { name: 'Clear 1 pin' })).toBeVisible()
+  await expect(page.getByLabel('Coordinate 3')).toHaveValue('0')
+  await page.getByLabel('Coordinate 3').selectOption('1')
+  await expect(page.locator('.pin-board [data-coordinates="00"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.locator('.pin-board [data-coordinates="00"]').click()
+  await expect(b).toHaveAttribute('aria-pressed', 'false')
 })

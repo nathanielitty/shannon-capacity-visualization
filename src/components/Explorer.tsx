@@ -225,7 +225,7 @@ export default function Explorer(props: ExplorerProps) {
                 />
                 {words && !table && (
                   <output>
-                    <i className="dot filled" />
+                    <i className="set-symbol" aria-hidden="true" />
                     {members.length} {members.length === 1 ? 'word' : 'words'}{' '}
                     {d > 2 ? 'in layer' : 'in set'}
                   </output>

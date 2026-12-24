@@ -52,11 +52,11 @@ describe('bounded independent set decision', () => {
   it('checks pins without allocating a search graph above the search limit', () => {
     const problem = {
       n: 7,
-      d: 4,
+      d: 5,
       k: 2,
       pinned: [
-        [0, 0, 0, 0],
-        [2, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+        [2, 0, 0, 0, 0],
       ],
     }
     const witness = solve(problem, 0)
@@ -67,8 +67,8 @@ describe('bounded independent set decision', () => {
     const impossible = {
       ...problem,
       pinned: [
-        [0, 0, 0, 0],
-        [6, 1, 0, 6],
+        [0, 0, 0, 0, 0],
+        [6, 1, 0, 6, 0],
       ],
     }
     const proof = solve(impossible, 0)

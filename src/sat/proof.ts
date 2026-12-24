@@ -17,8 +17,13 @@ export type Result = { nodes: number } & (
   | { status: 'unknown'; reason: string }
 )
 
-export const MAX_SEARCH_VERTICES = 512
+export const MAX_SEARCH_VERTICES = 7 ** 4
 export const MAX_SEARCH_NODES = 20_000
+
+// Bound quadratic work in both the search and proof replay.
+export function searchNodeLimit(order: number) {
+  return Math.min(MAX_SEARCH_NODES, Math.floor(120_000_000 / order ** 2))
+}
 
 export function validProblem(problem: Problem): boolean {
   try {
@@ -87,7 +92,7 @@ function replay({ n, d, k, pinned = [] }: Problem, steps: Step[]): boolean {
   if (
     n ** d > MAX_SEARCH_VERTICES ||
     !Array.isArray(steps) ||
-    steps.length > MAX_SEARCH_NODES ||
+    steps.length > searchNodeLimit(n ** d) ||
     k === 0 ||
     !verify(pinned, n, d).valid
   )

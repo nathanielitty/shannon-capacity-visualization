@@ -3,13 +3,14 @@ import type { Vertex } from '../math/cycles'
 interface Props {
   n: number
   vertices: Vertex[]
+  pins?: ReadonlySet<number>
   selected?: Vertex
   select: (word: Vertex) => void
   table: boolean
 }
 
 // In one dimension a box occupies two consecutive cells, including the seam.
-export default function Cycle({ n, vertices, selected, select, table }: Props) {
+export default function Cycle({ n, vertices, selected, select, table, pins }: Props) {
   const ids = Array.from({ length: n }, (_, i) => i)
   const point = (i: number) => {
     const angle = (2 * Math.PI * i) / n
@@ -53,8 +54,10 @@ export default function Cycle({ n, vertices, selected, select, table }: Props) {
           <button
             key={i}
             className={member ? 'member' : undefined}
-            aria-pressed={selected?.[0] === i}
-            aria-label={'Inspect vertex (' + i + ')' + (member ? ', in set' : '')}
+            aria-pressed={pins ? pins.has(i) : selected?.[0] === i}
+            aria-label={
+              (pins ? 'Pin vertex (' : 'Inspect vertex (') + i + ')' + (member ? ', in set' : '')
+            }
             style={{ left: x + '%', top: y + '%' }}
             onClick={() => select([i])}
           >

@@ -81,19 +81,24 @@ test('loads a product for a graph without a direct catalog entry', async ({ page
 test('cancelling a pending check cannot display a stale result', async ({ page }) => {
   await page.goto('/#sat')
   await page.getByRole('combobox', { name: 'Power' }).selectOption('5')
-  let release!: () => void
-  const blocked = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route('**/constructions/7-5.txt', async (route) => {
-    await blocked
-    await route.abort()
-  })
-  const requested = page.waitForRequest('**/constructions/7-5.txt')
+  // Hold the first job inside the worker. Cancelling it also aborts any in-flight
+  // script request, so blocking the request itself would race the browser.
+  await page.route(
+    '**/solver.worker-*.js',
+    (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        headers: { 'Cache-Control': 'no-store' },
+        body: 'self.onmessage = () => {}',
+      }),
+    { times: 1 },
+  )
+  const started = page.waitForEvent('worker', (worker) => worker.url().includes('solver.worker-'))
   await button(page, 'Check target').click()
-  await requested
+  const worker = await started
+  const stopped = worker.waitForEvent('close')
   await button(page, 'Cancel').click()
-  release()
+  await stopped
   await expect(button(page, 'Check target')).toBeEnabled()
   await expect(page.locator('.sat-outcome')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Power' }).selectOption('3')

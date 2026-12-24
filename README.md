@@ -6,7 +6,7 @@ Look up an independent set for every odd cycle from $C_5$ through $C_{15}$ at po
 
 ## Finding a set
 
-- Choose **Cycle length** and **Strong power**, or use **Independence numbers** to pick a lower bound. Each number opens a set of that size. The default is the seventh power of the seven-cycle. Click a vertex or press Enter on it to see its coordinates and neighbors.
+- Choose **Cycle length** and **Strong power**, or use **Independence numbers** to pick a lower bound. Each number opens a set of that size. The default is the seventh power of the seven-cycle. Double rings mark members of the set. Click a vertex or press Enter on it to turn it red and inspect its coordinates and neighbors.
 - **Codewords** opens a searchable list for sets of up to 150,000 words. Select a word to find it in the figure or download the set as a text file with one word per line. Above 150,000 words, the viewer reads one page at a time and a self-contained Python download prints the complete set. Redirect output to a file on a disk with enough free space.
 - **Shannon capacity** links reported bounds to the constructions that give them. The last column lists the highest rate among the sets checked here at powers 1 through 10. Select a rate to open its codewords.
 - **Graph** and **Table** show the same section. Use **Full screen** for a larger figure. Choose **Exit full screen**, press Escape or use the browser’s Back button to return to the same layer and selection.
@@ -32,7 +32,7 @@ Open the local URL printed by Vite. The app runs in the browser. It needs no ser
 
 ## Choosing a view
 
-Graph opens first. At power one, Graph shows the cycle and Table marks the two cells covered by each selected vertex. At power two, each numbered square corresponds to a highlighted vertex. At higher powers the graph shows one layer at a time. The arrows below the figure step through occupied layers. For sets with at most 150,000 words, the graph starts on a layer with the most words. The thumbnails show how the first two coordinates change as you vary the third. Above power three, use the coordinate selectors to change the remaining coordinates. Larger sets open on the first word’s layer and follow file order.
+Graph opens first. At power one, Graph shows the cycle and Table marks the two cells covered by each set member. At power two, each numbered square corresponds to a double ring in Graph. At higher powers the graph shows one layer at a time. The arrows below the figure step through occupied layers. For sets with at most 150,000 words, the graph starts on a layer with the most words. The thumbnails show how the first two coordinates change as you vary the third. Above power three, use the coordinate selectors to change the remaining coordinates. Larger sets open on the first word’s layer and follow file order.
 
 From power two onward, Table gives each box a number that repeats in four cells, even across opposite edges. Above power two, bold red numbers mark boxes that start in this section. Italic numbers mark boxes that extend into it. Numbers restart in each section. Select a number and switch to Graph to find the word at its origin. The [mathematical notes](docs/mathematics.md) explain why overlapping boxes detect conflicts.
 
@@ -60,13 +60,19 @@ Maintainers should accept a new bound only after obtaining the full set, checkin
 
 ## SAT and proof formats
 
+[Open SAT](https://shannon-capacity-visualization.pages.dev/#sat) to try $C_7^4$ with a target of 108. If you chose a graph or edited a set first, SAT uses that choice. Click a vertex to pin it. Every solution must include the red vertices, even when you switch layers.
+
+On the starting layer, pin 00 and choose **Check target**. The checker can translate the 108-word set to include that vertex. Now pin 10 as well. The two pins share an edge, so the checker can prove **UNSAT with these pins**. Clear the pins to ask about the graph without that restriction.
+
+![Two adjacent pins on the starting layer of the fourth power of the seven-cycle](docs/sat.png)
+
 The DIMACS export numbers vertices from 1 in lexicographic order. For a tuple $(a_1,\ldots,a_d)$, the variable is $1+\sum_i a_i n^{d-i}$. Each edge contributes a clause $\neg x_i\lor\neg x_j$. Unit clauses fix pins. A sequential counter requires at least $k$ selected vertices. Export is limited to 1,200,000 clauses.
 
 Load a DIMACS solver model using lines starting with `v`. The **SAT** tab checks the selected vertices against the graph, target and pins. **Check a set** checks independence without a target. Both ignore auxiliary assignments when extracting vertices. Plain coordinate and model imports are limited to 8 MiB and 150,000 selected vertices, or 10,000 when the graph has over 300 million vertices.
 
 Saved JSON witnesses and proofs have a 12 MiB file limit. The vertex limits also apply to JSON witnesses and pins. A saved file includes the graph, target and pins, so opening it restores the problem it certifies.
 
-The solver checks available witnesses and simple bounds before searching. It can settle a problem from the pins alone even on large graphs. Branching is limited to 512 vertices and 20,000 nodes. The same limits apply when replaying search trees. An exhausted search budget gives **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
+The solver checks available witnesses and simple bounds before searching. It can settle a problem from the pins alone even on large graphs. The search and proof checker handle graphs with up to 2,401 vertices. The search budget decreases with graph size, from at most 20,000 nodes to 20 nodes on $C_7^4$. If the search reaches its limit without a witness or proof, the result is **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
 
 ## Development
 
@@ -94,7 +100,7 @@ After deployment, check that `/robots.txt` and `/.well-known/security.txt` retur
 
 The [capacity reports](src/data/reports.ts) are a snapshot from 20 December 2026. The site separates reported results from local sets and flags provisional claims. The linked sources describe the evidence and any limitations. A finite list cannot guarantee that a newer construction has not appeared.
 
-Each set lists its source next to the bound and in **Codewords**. The site credits unpublished sets to Itty, Rosin, & Reichman. For a product, the links open the individual factors. Published sources include papers and public datasets. A derived size comes from a public certificate. We check independence and cardinality separately from publication status.
+Each set lists its source next to the bound and in **Codewords**. For the team’s sets, the date beside Itty, Rosin, & Reichman records when the team found those specific codewords. For a product, the links open the individual factors and the date refers to the named factor. Published sources include papers and public datasets. A derived size comes from a public certificate. We check independence and cardinality separately from publication status.
 
 The team’s [3,756 words for the seventh power of the seven-cycle](public/constructions/7-7.txt) are available as plain text. Larger constructions use [compact product certificates](src/data/teamProducts.ts). The [mathematical notes](docs/mathematics.md) explain how to verify them.
 
