@@ -98,7 +98,7 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
 
       <p id={hintId} className="import-hint">
         One vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from 0 to{' '}
-        {cycle - 1}. For a SAT model, paste the solver’s <code>v</code> lines.
+        {cycle - 1}.
       </p>
 
       <div className="import-source">

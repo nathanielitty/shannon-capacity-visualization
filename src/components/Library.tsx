@@ -19,7 +19,6 @@ import { count, decimal, Power } from './common'
 import VertexList from './VertexList'
 import '../library.css'
 
-const credits = import.meta.env.BASE_URL + 'constructions/credits.txt'
 const address = ({ n, d }: Bound) => `?graph=${n}-${d}#codewords`
 
 type UpdateProps = { update: () => void }
@@ -34,10 +33,10 @@ export function Disclaimer({ update }: UpdateProps) {
         if you know of a larger independent set or spot an error.
       </p>
       <p>
-        Last updated 24 December 2026. Bounds and references may be out of date.{' '}
-        <a href={credits} target="_blank" rel="noreferrer">
-          Data credits
-        </a>
+        Values may be out of date.{' '}
+        <span>
+          Last updated <time dateTime="2026-12-24">24 December 2026</time>.
+        </span>
       </p>
     </footer>
   )
@@ -63,9 +62,13 @@ export function Source(bound: Bound) {
   const { url, source, status } = parts[0]
   return (
     <span>
-      <a className="citation" target="_blank" rel="noreferrer" href={url}>
-        {source} <ArrowUpRight />
-      </a>{' '}
+      {url ? (
+        <a className="citation" target="_blank" rel="noreferrer" href={url}>
+          {source} <ArrowUpRight />
+        </a>
+      ) : (
+        source
+      )}{' '}
       ({status.toLowerCase()})
     </span>
   )
@@ -277,6 +280,82 @@ function WordDownload({ bound, words }: { bound: Bound; words: WordSet }) {
   )
 }
 
+// Keep notices with downloads, including products that reuse a dataset.
+function WordSource(bound: Bound) {
+  const ids = new Set(bound.parts.map((part) => part.id))
+  const cc = (
+    <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+      CC BY 4.0
+    </a>
+  )
+  if (ids.has('7-3') || ids.has('7-4'))
+    return (
+      <>
+        {ids.has('7-4') && (
+          <>
+            Original bound by{' '}
+            <a
+              href="https://doi.org/10.1016/S0020-0190(01)00229-0"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Vesel &amp; Žerovnik
+            </a>
+            .{' '}
+          </>
+        )}
+        © 2026{' '}
+        <a href={references.oktiabrev.url} target="_blank" rel="noreferrer">
+          Artem Oktiabrev
+        </a>{' '}
+        ({cc}). Headers removed, coordinates unchanged.
+      </>
+    )
+  if (ids.has('7-6'))
+    return (
+      <>
+        <a href={references.stavriianov.url} target="_blank" rel="noreferrer">
+          Oleksii Stavriianov
+        </a>{' '}
+        ({cc})
+      </>
+    )
+  return (
+    <>
+      <Source {...bound} />
+      {ids.has('15-7') && (
+        <span className="data-note">
+          Regrouped from{' '}
+          <a href="https://doi.org/10.5281/zenodo.24981070" target="_blank" rel="noreferrer">
+            Henry Chan Jung’s data
+          </a>{' '}
+          ({cc}).
+        </span>
+      )}
+      {(ids.has('11-6') || ids.has('11-9')) && (
+        <span className="data-note">
+          Regrouped{' '}
+          <a
+            href="https://github.com/spectra-research/shannon-capacity-lean/blob/aa21eeb12b75b0413d3fa9fb4208b5d0bf2c4d65/ShannonBounds/BaseC11Data.lean"
+            target="_blank"
+            rel="noreferrer"
+          >
+            data
+          </a>{' '}
+          © 2026 Pjotr Buys, Sven Polak, Jeroen Zuiddam. All rights reserved.{' '}
+          <a
+            href={import.meta.env.BASE_URL + 'constructions/Apache-2.0.txt'}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Apache License 2.0
+          </a>
+        </span>
+      )}
+    </>
+  )
+}
+
 export function Codewords({
   bound,
   words,
@@ -296,7 +375,7 @@ export function Codewords({
         </span>
         <WordDownload bound={bound} words={words} />
       </div>
-      <p className="dialog-note">{custom ? 'Custom set' : <Source {...bound} />}</p>
+      <p className="dialog-note">{custom ? 'Custom set' : <WordSource {...bound} />}</p>
       {!words.vertices && (
         <p className="dialog-note">
           Run the Python file to print every codeword, one per line.

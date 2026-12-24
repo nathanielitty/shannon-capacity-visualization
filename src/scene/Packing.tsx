@@ -47,8 +47,6 @@ interface Props {
   selected?: Vertex
 }
 
-type Hover = { hover: number | null; setHover: (id: number | null) => void }
-
 export function Planes({
   groups,
   n,
@@ -94,15 +92,11 @@ export default function Packing({
   select,
   selected,
   section,
-  hover,
-  setHover,
-}: Omit<Props, 'groups'> & Hover & { section: Section }) {
+}: Omit<Props, 'groups'> & { section: Section }) {
   const [cursor, setCursor] = useState(0)
   const labels = range(n)
-  const hovered = hover === null ? undefined : section.cells[hover]
   const active =
-    hovered ??
-    (selected && section.tiles.find(({ word }) => word.every((v, i) => v === selected[i])))
+    selected && section.tiles.find(({ word }) => word.every((v, i) => v === selected[i]))
   const carry = section.tiles.length - section.starts
   const columns = 'repeat(' + n + ',1fr)'
   return (
@@ -133,8 +127,6 @@ export default function Packing({
               className="cell-targets square-grid"
               role="group"
               aria-label="Numbered boxes in this section"
-              onBlur={() => setHover(null)}
-              onPointerLeave={() => setHover(null)}
             >
               {section.cells.map((_, i) => {
                 const y = n - 1 - Math.floor(i / n)
@@ -158,13 +150,8 @@ export default function Packing({
                     data-kind={square ? (square.startsHere ? 'start' : 'carry') : undefined}
                     data-join-right={(square && x === word[0]) || undefined}
                     data-join-below={(square && y !== word[1]) || undefined}
-                    onPointerEnter={(e) => {
-                      if (e.pointerType !== 'touch') setHover(cell)
-                    }}
-                    onFocus={(e) => {
-                      setCursor(i)
-                      if (e.target.matches(':focus-visible')) setHover(cell)
-                    }}
+                    aria-pressed={!!selected && word.every((v, j) => v === selected[j])}
+                    onFocus={() => setCursor(i)}
                     onClick={() => select(word)}
                     onKeyDown={(e) => moveOnGrid(e, i, n, 'top-down')}
                   >

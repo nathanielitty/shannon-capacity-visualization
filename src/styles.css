@@ -270,13 +270,8 @@ b {
   width: 18px;
   height: 18px;
 }
-.page {
-  width: min(1460px, 100% - 2 * var(--gutter));
-  margin: auto;
-  padding: 24px 0 48px;
-}
-.page > h1 {
-  margin-bottom: 24px;
+.top-tools a .paper-icon {
+  display: none;
 }
 .modal-backdrop {
   position: fixed;
@@ -413,9 +408,6 @@ b {
   .topbar nav {
     gap: 24px;
   }
-  .page {
-    padding-top: 20px;
-  }
 }
 @media (max-width: 640px) {
   :root {
@@ -450,7 +442,7 @@ b {
     display: none;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 378px) {
   :root {
     --gutter: 12px;
   }
@@ -466,6 +458,20 @@ b {
   }
   .top-tools a {
     font-size: 12px;
+  }
+}
+
+@media (max-width: 338px) {
+  .top-tools a span {
+    display: none;
+  }
+  .top-tools a .paper-icon {
+    display: block;
+    width: 16px;
+  }
+  .top-tools a {
+    width: 26px;
+    justify-content: center;
   }
 }
 

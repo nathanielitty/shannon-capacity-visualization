@@ -55,17 +55,12 @@ export default function SetChecker({
           </button>
         </div>
       ) : checking ? (
-        <>
-          <p className="dialog-note">
-            The checker runs in your browser. Your file stays on this device.
-          </p>
-          <ImportSet
-            n={n}
-            d={d}
-            onOpen={onOpen}
-            suggest={(n, d, vertices) => setChecked({ n, d, vertices })}
-          />
-        </>
+        <ImportSet
+          n={n}
+          d={d}
+          onOpen={onOpen}
+          suggest={(n, d, vertices) => setChecked({ n, d, vertices })}
+        />
       ) : (
         <div className="usage">
           <button className="btn" onClick={() => setChecking(true)}>

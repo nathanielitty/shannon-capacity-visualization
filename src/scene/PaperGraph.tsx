@@ -15,11 +15,6 @@ type Props = {
   select: (word: Vertex) => void
 }
 
-interface Highlight {
-  pointer?: number
-  setPointer: (id?: number) => void
-}
-
 // The paper uses mathematical axes. Both diagrams place 00 at bottom left.
 // IDs within this figure are y*n+x, distinct from the SAT numbering.
 const cellId = ([x, y]: Vertex, n: number) => y * n + x
@@ -85,14 +80,14 @@ export function WordLayers({
   )
 }
 
-export default function PaperGraph(props: Props & Highlight & { showEdges: boolean }) {
-  const { n, groups, fixed, selected, select, showEdges, pointer, setPointer } = props
+export default function PaperGraph(props: Props & { showEdges: boolean }) {
+  const { n, groups, fixed, selected, select, showEdges } = props
   const words = useMemo(() => groups.get(indexOf(fixed, n)) ?? [], [groups, fixed, n])
-  const ranks = new Map(words.map((v, i) => [cellId(v, n), i + 1]))
+  const members = new Set(words.map((v) => cellId(v, n)))
   const edges = useMemo(() => paperEdges(n), [n])
   const ids = Array.from({ length: n * n }, (_, i) => i)
   const [cursor, setCursor] = useState(0)
-  const active = pointer ?? (selected ? cellId(selected, n) : undefined)
+  const active = selected && cellId(selected, n)
   const neighbors = new Set<number>()
   const routes = edges.map(({ a, b, wrap, path }) => {
     const incident = a === active || b === active
@@ -117,15 +112,10 @@ export default function PaperGraph(props: Props & Highlight & { showEdges: boole
       <svg aria-hidden="true" viewBox={'-0.85 -0.85 ' + size + ' ' + size}>
         {showEdges && routes}
       </svg>
-      <div
-        role="group"
-        aria-label="Graph vertices"
-        className="paper-vertices"
-        onBlur={() => setPointer(undefined)}
-      >
+      <div role="group" aria-label="Graph vertices" className="paper-vertices">
         {ids.map((id) => {
           const word = tuple(id)
-          const chosen = ranks.has(id)
+          const chosen = members.has(id)
           const label = n <= 9 ? word.slice(0, 2).join('') : word.slice(0, 2).join(',')
           return (
             <button
@@ -141,14 +131,8 @@ export default function PaperGraph(props: Props & Highlight & { showEdges: boole
                 (chosen ? 'member ' : '') +
                 (active === id ? 'tracked' : neighbors.has(id) ? 'neighbor' : '')
               }
-              onPointerMove={(e) => {
-                if (e.pointerType !== 'touch') setPointer(id)
-              }}
-              onPointerLeave={() => setPointer(undefined)}
-              onFocus={(e) => {
-                setCursor(id)
-                if (e.target.matches(':focus-visible')) setPointer(id)
-              }}
+              aria-pressed={active === id}
+              onFocus={() => setCursor(id)}
               onKeyDown={(e) => moveOnGrid(e, id, n, 'bottom-up')}
               onClick={() => select(word)}
             >
@@ -162,17 +146,10 @@ export default function PaperGraph(props: Props & Highlight & { showEdges: boole
 }
 
 // Only the square has a one-to-one correspondence between words and numbered boxes.
-export function NumberedSquares({
-  n,
-  groups,
-  selected,
-  select,
-  pointer,
-  setPointer,
-}: Omit<Props, 'fixed'> & Highlight) {
+export function NumberedSquares({ n, groups, selected, select }: Omit<Props, 'fixed'>) {
   const packing = useMemo(() => sectionAt(groups, n, []), [groups, n])
   const words = groups.get(0) ?? []
-  const active = pointer ?? (selected && cellId(selected, n))
+  const active = selected && cellId(selected, n)
   const number = packing.tiles.find((t) => cellId(t.word, n) === active)?.rank
   const ids = Array.from({ length: n * n }, (_, i) => i)
   const tuple = (id: number) => [id % n, Math.floor(id / n)]
@@ -183,7 +160,6 @@ export function NumberedSquares({
         className={'paper-table square-grid' + (n >= 11 ? ' dense' : '')}
         role="group"
         aria-label="Numbered squares"
-        onBlur={() => setPointer(undefined)}
       >
         {ids.map((id) => {
           const cell = (n - 1 - Math.floor(id / n)) * n + (id % n)
@@ -199,13 +175,7 @@ export function NumberedSquares({
               data-join-below={Math.floor(cell / n) !== word[1] || undefined}
               tabIndex={cell === owner ? 0 : -1}
               aria-label={'Square ' + rank + ', ' + vertexLabel(word)}
-              onPointerMove={(e) => {
-                if (e.pointerType !== 'touch') setPointer(owner)
-              }}
-              onPointerLeave={() => setPointer(undefined)}
-              onFocus={(e) => {
-                if (e.target.matches(':focus-visible')) setPointer(owner)
-              }}
+              aria-pressed={owner === active}
               onClick={() => select(word)}
             >
               {rank}

@@ -72,10 +72,10 @@ test('loads a product for a graph without a direct catalog entry', async ({ page
   await expect(page.locator('.byline')).toContainText('Product of')
   await expect(page.locator('.graph-counts')).toContainText('6,561 vertices')
   await expect(page.locator('.bound-formula button')).toHaveText('324')
-  await page.getByText('Graph details').click()
-  await tab(page, 'Verify with SAT').click()
+  await tab(page, 'SAT').click()
   await expect(page.getByRole('combobox', { name: 'Cycle length' })).toHaveValue('9')
   await expect(page.getByRole('combobox', { name: 'Power' })).toHaveValue('4')
+  await expect(page.getByLabel('Target k')).toHaveValue('324')
 })
 
 test('cancelling a pending check cannot display a stale result', async ({ page }) => {
@@ -150,7 +150,10 @@ test('makes the diagram primary and keeps the contact note concise', async ({ pa
   await page.goto('/')
   await expect(page.locator('.paper-network')).toBeVisible()
   expect(await page.locator('.paper-network').evaluate((el) => el.clientWidth)).toBeGreaterThan(620)
-  await expect(page.locator('.disclaimer')).toContainText('Last updated')
+  await expect(page.locator('.disclaimer p').last()).toHaveText(
+    /Values may be out of date\. Last updated \d+ \w+ \d{4}\./,
+  )
+  await expect(page.locator('.disclaimer a, .byline a')).toHaveCount(0)
   await expect(page.locator('.disclaimer')).not.toContainText('Include the full set of codewords')
   await page.setViewportSize({ width: 390, height: 844 })
   const rect = await page.locator('.paper-network').boundingBox()
@@ -161,4 +164,46 @@ test('makes the diagram primary and keeps the contact note concise', async ({ pa
   await button(page, 'Exit full screen').click()
   await expect(page.getByLabel('Strong power')).toHaveValue('7')
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('keeps all three tabs available and carries the size of a paged set into SAT', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/?graph=15-10')
+  await expect(page.locator('.bound-formula button')).toHaveText('420,002,648')
+  const nav = page.getByRole('navigation')
+  await expect(nav.getByRole('link')).toHaveText(['Independent sets', 'Shannon capacity', 'SAT'])
+  for (const name of ['Shannon capacity', 'SAT', 'Independent sets']) {
+    const link = nav.getByRole('link', { name, exact: true })
+    await link.click()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    if (name === 'SAT') await expect(page.getByLabel('Target k')).toHaveValue('420002648')
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320)
+    await expect(page.getByRole('link', { name: 'Paper', exact: true })).toBeInViewport()
+  }
+})
+
+test('waits for activation before inspecting a graph vertex or table entry', async ({ page }) => {
+  await page.goto('/?graph=5-2')
+  const vertex = button(page, 'Inspect vertex (0, 0), in set')
+  const marks = page.locator('.tracked, .incident, .neighbor, .inspector')
+  await vertex.hover()
+  await vertex.press('ArrowUp')
+  await expect(marks).toHaveCount(0)
+  await vertex.click()
+  await button(page, 'Inspect vertex (3, 4), in set').hover()
+  await expect(vertex).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.inspector')).toContainText('(0, 0)')
+  await page.keyboard.press('Escape')
+  await page.locator('.paper-table button').first().hover()
+  await expect(marks).toHaveCount(0)
+  await button(page, 'Table').click()
+  const box = page.locator('.cell-targets button[data-kind]').first()
+  await box.hover()
+  await expect(marks).toHaveCount(0)
+  await box.press('Enter')
+  await expect(page.locator('.cell-targets .tracked')).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await expect(marks).toHaveCount(0)
 })

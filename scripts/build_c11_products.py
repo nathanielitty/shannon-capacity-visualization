@@ -5,7 +5,7 @@ The catalog now uses larger unpublished sets at powers 5 and 7.
 Run from the project root with Python 3.10+. The mixed products at powers
 5 and 7 apply Theorem 1 of Buys, Polak and Zuiddam (arXiv:2607.29681).
 The sixth power is a union of products from Zach Sparks' certificate.
-See public/constructions/credits.txt for the original data and references.
+See the Data sources section of README.md for the original data and references.
 """
 
 import argparse

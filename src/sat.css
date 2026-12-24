@@ -1,3 +1,6 @@
+.sat-page > h1 {
+  margin-bottom: 24px;
+}
 .cancel-export {
   margin-left: 12px;
 }

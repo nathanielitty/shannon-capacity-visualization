@@ -260,7 +260,7 @@ export function parseWitness(
     }
   }
   if (!vertices.length && !(model && assigned.size && k === 0)) {
-    throw new Error('Enter vertex coordinates or a SAT model with selected vertices.')
+    throw new Error(model ? 'The model selects no vertices.' : 'Enter at least one vertex.')
   }
   if (k !== undefined && vertices.length < k) {
     throw new Error(`Found ${vertices.length} vertices. The target requires at least ${k}.`)

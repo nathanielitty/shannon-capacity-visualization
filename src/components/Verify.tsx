@@ -13,7 +13,7 @@ import type { ExportResult } from '../sat/export.worker'
 import { useWorkerTask } from './useWorkerTask'
 import { cycles, powers, Power } from './common'
 import type { Vertex } from '../math/cycles'
-import { catalog } from '../data/catalog'
+import { boundFor } from '../data/bounds'
 import { downloadText, estimate, vertexFromId } from '../sat/encoding'
 import { MAX_SEARCH_VERTICES, type Problem, type Result } from '../sat/proof'
 import type { CheckedResult, CheckRequest, CheckResponse } from '../sat/solver.worker'
@@ -22,6 +22,7 @@ import '../sat.css'
 interface VerifyProps {
   n: number
   d: number
+  size: number
   vertices: Vertex[]
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
 }
@@ -30,7 +31,7 @@ const count = (x: number) =>
   Number.isSafeInteger(x) ? x.toLocaleString('en-US') : `≈${x.toExponential(3)}`
 
 function EdgeClause({ n, d }: Pick<Problem, 'n' | 'd'>) {
-  const [a, setA] = useState(true)
+  const [a, setA] = useState(false)
   const [b, setB] = useState(false)
   const conflict = a && b
   return (
@@ -144,7 +145,9 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<VerifyProps, 
 export default function Verify(props: VerifyProps) {
   const [n, setN] = useState(props.n)
   const [d, setD] = useState(props.d)
-  const [target, setTarget] = useState(String(props.vertices.length || 1))
+  // Paged sets have a known size even when their vertices aren't materialized.
+  const initialTarget = props.size || 1
+  const [target, setTarget] = useState(String(initialTarget))
   const [pinned, setPinned] = useState<Vertex[]>([])
   const [result, setResult] = useState<Result>()
   const { task, run, cancel } = useWorkerTask()
@@ -167,16 +170,9 @@ export default function Verify(props: VerifyProps) {
     setN(nextN)
     setD(nextD)
     setPinned([])
-    const construction = catalog.find((c) => c.n === nextN && c.d === nextD)
-    let bound = 1
-    for (let i = 0; i < nextD; i++) bound = Math.floor((nextN * bound) / 2)
-    setTarget(
-      String(
-        nextN === props.n && nextD === props.d
-          ? props.vertices.length || 1
-          : (construction?.size ?? bound),
-      ),
-    )
+    const size =
+      nextN === props.n && nextD === props.d ? initialTarget : boundFor(nextN, nextD).size
+    setTarget(String(size))
     reset()
   }
 
@@ -228,8 +224,8 @@ export default function Verify(props: VerifyProps) {
   }
 
   return (
-    <main className="page sat-page">
-      <h1>Independent set verification</h1>
+    <main className="reference sat-page">
+      <h1>SAT verification</h1>
 
       <div className="sat-layout">
         <section className="sat-problem">

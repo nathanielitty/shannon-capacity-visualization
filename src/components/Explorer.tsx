@@ -30,8 +30,6 @@ export default function Explorer(props: ExplorerProps) {
   const [showEdges, setShowEdges] = useState(true)
   const [modal, setModal] = useState<Panel>()
   const [selected, select] = useState<Vertex>()
-  const [pointer, setPointer] = useState<number>()
-  const [hover, setHover] = useState<number | null>(null)
   const {
     layers,
     groups,
@@ -77,19 +75,13 @@ export default function Explorer(props: ExplorerProps) {
     return () => document.removeEventListener('keydown', onKey)
   }, [full, toggleFull])
 
-  function clearPointer() {
-    setPointer(undefined)
-    setHover(null)
-  }
   function switchTable(show: boolean) {
     if (show === table) return
-    clearPointer()
     if (show && !inSet) select(undefined)
     if (!show && selected) setLayer(indexOf(selected.slice(2), n))
     setTable(show)
   }
   function changeLayer(id: number) {
-    clearPointer()
     select(undefined)
     setLayer(id)
   }
@@ -109,8 +101,6 @@ export default function Explorer(props: ExplorerProps) {
 
   const controls = { ...props, open: setModal }
   const diagram = { n, groups, fixed, selected, select }
-  const highlight = { pointer, setPointer }
-  const activeBox = hover === null ? undefined : section?.cells[hover]?.word
 
   return (
     <main className={'reference home' + (full ? ' expanded' : '')}>
@@ -136,7 +126,7 @@ export default function Explorer(props: ExplorerProps) {
               {table ? (
                 <Planes
                   {...diagram}
-                  emphasis={activeBox ?? selected}
+                  emphasis={selected}
                   changeSlice={(z) => changeLayer(z * layers.stride + cube)}
                 />
               ) : (
@@ -149,7 +139,7 @@ export default function Explorer(props: ExplorerProps) {
           )}
           {words && d === 2 && !table && (
             <div className="square-example">
-              <NumberedSquares {...diagram} {...highlight} />
+              <NumberedSquares {...diagram} />
               <a href="https://arxiv.org/pdf/1504.01472#page=3" target="_blank" rel="noreferrer">
                 Mathew &amp; Östergård, Fig. 1
               </a>
@@ -219,11 +209,9 @@ export default function Explorer(props: ExplorerProps) {
                     select={select}
                     selected={selected}
                     section={section}
-                    hover={hover}
-                    setHover={setHover}
                   />
                 ) : (
-                  <PaperGraph {...diagram} {...highlight} showEdges={showEdges} />
+                  <PaperGraph {...diagram} showEdges={showEdges} />
                 )}
               </div>
               <div className="figure-caption">
@@ -231,7 +219,6 @@ export default function Explorer(props: ExplorerProps) {
                   fixed={fixed}
                   canStep={canStep}
                   step={(direction) => {
-                    clearPointer()
                     select(undefined)
                     step(direction)
                   }}

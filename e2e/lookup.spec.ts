@@ -105,6 +105,7 @@ test('checks pasted words locally, catches bad rows and clears stale results', a
   await page.goto('/?graph=7-3#sets')
   await button(page, 'Check a set').click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog).not.toContainText(/SAT|browser|device/)
   const text = dialog.getByRole('textbox', { name: 'Codewords' })
   const check = button(page, 'Check independent set')
   for (const [input, error] of [
@@ -261,4 +262,18 @@ test('withholds the bound and codewords if a compact witness fails verification'
   await expect(page.getByRole('alert')).toContainText('Could not verify')
   await expect(button(page, 'Codewords')).toBeDisabled()
   await expect(page.locator('.bound-formula')).toHaveCount(0)
+})
+
+test('keeps data references and reuse terms with the corresponding codewords', async ({ page }) => {
+  for (const [id, credit, license] of [
+    ['7-4', 'Vesel & Žerovnik', 'CC BY 4.0'],
+    ['7-6', 'Oleksii Stavriianov', 'CC BY 4.0'],
+    ['11-9', 'Pjotr Buys', 'Apache License 2.0'],
+    ['15-9', 'Henry Chan Jung', 'CC BY 4.0'],
+  ]) {
+    await page.goto('/?graph=' + id + '#codewords')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(credit)
+    await expect(dialog.getByRole('link', { name: license })).toBeVisible()
+  }
 })

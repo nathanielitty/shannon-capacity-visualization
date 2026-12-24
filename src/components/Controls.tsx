@@ -120,7 +120,7 @@ export function Parameters({ bound, words, custom, choose, failed, retry, open }
   )
 }
 
-export function Resources({ bound, words, custom, check, open, choose }: ControlProps) {
+export function Resources({ bound, words, check, open, choose }: ControlProps) {
   const { n, d } = bound
   const total = n ** d
   const edges = BigInt(total) * BigInt((3 ** d - 1) / 2)
@@ -152,19 +152,15 @@ export function Resources({ bound, words, custom, check, open, choose }: Control
             {count(total)} vertices · {count(edges)} edges
           </p>
           {!!words?.size && <p>Capacity lower bound ≈ {decimal(words.size ** (1 / d))}</p>}
-          {!custom && bound.parts.length === 1 && <p>{bound.parts[0].name}</p>}
-          <div className="detail-tools">
-            {words?.vertices && <a href="#sat">Verify with SAT</a>}
-            {reset && (
-              <button
-                className="link-btn"
-                onClick={() => choose(defaultConstruction.n, defaultConstruction.d)}
-              >
-                <RotateCcw />
-                Reset graph
-              </button>
-            )}
-          </div>
+          {reset && (
+            <button
+              className="link-btn"
+              onClick={() => choose(defaultConstruction.n, defaultConstruction.d)}
+            >
+              <RotateCcw />
+              Reset graph
+            </button>
+          )}
         </div>
       </details>
     </section>

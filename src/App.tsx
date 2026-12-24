@@ -1,5 +1,5 @@
 import { Activity, useEffect, useMemo, useState, useLayoutEffect, useRef } from 'react'
-import { ArrowUpRight, Moon, Sun } from 'lucide-react'
+import { ArrowUpRight, FileText, Moon, Sun } from 'lucide-react'
 import { boundFor, cycles, loadBound, powers, wordSet, type WordSet } from './data/bounds'
 import { defaultConstruction, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
@@ -11,7 +11,7 @@ import SetChecker from './components/SetChecker'
 const tabs = {
   sets: 'Independent sets',
   bounds: 'Shannon capacity',
-  sat: 'Verify',
+  sat: 'SAT',
 } as const
 type Tab = keyof typeof tabs
 function route() {
@@ -155,15 +155,22 @@ export default function App() {
     <>
       <header className="topbar" hidden={full}>
         <nav aria-label="Main">
-          {(['sets', 'bounds'] as const).map((t) => (
+          {(['sets', 'bounds', 'sat'] as const).map((t) => (
             <a key={t} href={'#' + t} aria-current={tab === t ? 'page' : undefined}>
               {tabs[t]}
             </a>
           ))}
         </nav>
         <div className="top-tools">
-          <a href={references.itty.url} target="_blank" rel="noreferrer">
-            Paper <ArrowUpRight />
+          <a
+            href={references.itty.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Paper"
+            title="Paper"
+          >
+            <FileText className="paper-icon" />
+            <span>Paper</span> <ArrowUpRight />
           </a>
           <ThemeToggle />
         </div>
@@ -194,8 +201,15 @@ export default function App() {
         </Activity>
       )}
       {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
-      {tab === 'sat' && (checked || own) && (
-        <Verify n={n} d={d} vertices={own?.vertices ?? words?.vertices ?? []} onOpen={onOpen} />
+      {tab === 'sat' && (words || own) && (
+        <Verify
+          key={n + '-' + d}
+          n={n}
+          d={d}
+          vertices={own?.vertices ?? words?.vertices ?? []}
+          size={own?.vertices.length ?? words?.size ?? 1}
+          onOpen={onOpen}
+        />
       )}
       {(dialog === 'update' || dialog === 'check') && (
         <SetChecker

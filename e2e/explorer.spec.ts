@@ -40,7 +40,7 @@ test('inspects, edits and restores the 33-word construction', async ({ page }) =
   await expect(page.locator('.inspector')).toContainText('Adjacent')
   await expect(button(page, 'Add to set')).toHaveCount(0)
   await button(page, 'Restore original').click()
-  await expect(page.locator('.graph-details')).toContainText('Cyclic layers')
+  await expect(page.locator('.byline a')).toHaveText('Artem Oktiabrev')
 })
 
 test('changes the graph without losing keyboard focus and toggles edge visibility', async ({
@@ -291,7 +291,7 @@ test('opens the 367-word example on a most populated layer and keeps its coordin
   await expect(page.locator('.paper-vertices .member')).toHaveCount(2)
 })
 
-test('keeps the linked construction on Verify, including after reload', async ({ page }) => {
+test('keeps the linked construction on SAT, including after reload', async ({ page }) => {
   await page.goto('/?graph=7-5#sat')
   await expect(page.getByLabel('Target k')).toHaveValue('367')
   await page.reload()
@@ -316,8 +316,7 @@ test('applies the system theme and keeps a manual choice across routes and reloa
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(button(page, 'Table')).toHaveAttribute('aria-pressed', 'true')
   await expect(table).toBeVisible()
-  await page.getByText('Graph details', { exact: true }).click()
-  await page.getByRole('link', { name: 'Verify with SAT', exact: true }).click()
+  await page.getByRole('link', { name: 'SAT', exact: true }).click()
   await page.reload()
   await expect(button(page, 'Switch to dark mode')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

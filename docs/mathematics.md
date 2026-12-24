@@ -83,7 +83,7 @@ The verifier checks $B$ and $E$ separately. To check across the two sets, mark a
 
 ## Checking a claim
 
-The [verifier](../src/math/cycles.ts) checks coordinate ranges, dimensions, duplicates and edges. For dense instances it marks the cells of each box and checks for repeated cells. For sparse instances it can instead index the words. Each coordinate contributes a bitset of earlier words within one cyclic step. A nonempty intersection across all coordinates reveals a conflict or duplicate. Run `npm test` to check every catalog entry. The [data credits](../public/constructions/credits.txt) trace each file to its source.
+The [verifier](../src/math/cycles.ts) checks coordinate ranges, dimensions, duplicates and edges. For dense instances it marks the cells of each box and checks for repeated cells. For sparse instances it can instead index the words. Each coordinate contributes a bitset of earlier words within one cyclic step. A nonempty intersection across all coordinates reveals a conflict or duplicate. Run `npm test` to check every catalog entry. The [README](../README.md#data-sources) lists the source of each file.
 
 For each cycle and power, the [lookup](../src/data/bounds.ts) takes the largest available set from the catalog and all products of shorter powers. The Shannon capacity page ranks the resulting rates before rounding. To compare $a^{1/d}$ with $b^{1/e}$, it compares the integers $a^e$ and $b^d$. A tie between two constructions alone says nothing about whether either one attains the capacity.
 

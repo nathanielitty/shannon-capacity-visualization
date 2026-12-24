@@ -95,3 +95,16 @@ test('exports the five-cycle CNF and validates imported models against its edges
   await expect(page.getByRole('alert')).toContainText('adjacent')
   await expect(page.getByRole('button', { name: 'Show on graph' })).toBeHidden()
 })
+
+test('leaves both endpoints of the example unselected until activated', async ({ page }) => {
+  await page.getByText('Edge clause', { exact: true }).click()
+  const a = page.getByRole('button', { name: 'Select vertex 1' })
+  const b = page.getByRole('button', { name: 'Select vertex 2' })
+  for (const endpoint of [a, b]) {
+    await expect(endpoint).toHaveAttribute('aria-pressed', 'false')
+    await endpoint.click()
+  }
+  await expect(page.locator('.sat-clause-state')).toContainText('The clause fails')
+  await a.click()
+  await expect(page.locator('.sat-clause-state')).toContainText('satisfied')
+})

@@ -108,12 +108,12 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.data-note,
 .team-credit {
   display: block;
 }
 .lookup-actions,
 .data-links,
-.detail-tools,
 .figure-tools,
 .expand,
 .figure-caption,
@@ -126,8 +126,7 @@
   font-size: 14px;
 }
 .data-links,
-.lookup-actions,
-.detail-tools {
+.lookup-actions {
   flex-wrap: wrap;
   gap: 0 20px;
 }
@@ -178,10 +177,6 @@
 }
 .graph-counts {
   color: var(--text);
-}
-.detail-tools {
-  margin-top: 4px;
-  min-height: 32px;
 }
 .illustration {
   grid-area: figure;
@@ -346,9 +341,8 @@
   font-size: 13px;
   margin-top: 4px;
 }
-.disclaimer a {
-  color: inherit;
-  white-space: nowrap;
+.disclaimer p + p span {
+  display: inline-block;
 }
 .submission {
   margin-top: 16px;
