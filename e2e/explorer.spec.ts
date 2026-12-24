@@ -7,16 +7,20 @@ test('opens the seventh power from the original Explorer link and returns to it 
 }) => {
   await page.goto('/#explorer')
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.identity .power')).toHaveAttribute('aria-label', 'C 7 to the power 7')
+  await expect(page.locator('.bound-formula .power')).toHaveAttribute(
+    'aria-label',
+    'C 7 to the power 7',
+  )
   await expect(page.locator('.view-tools button')).toHaveText(['Graph', 'Table'])
-  await expect(page.locator('.set-size strong')).toHaveText('3,756')
-  await button(page, 'Decrease strong power').click()
-  await expect(page).toHaveURL(/graph=7-6#explorer$/)
+  await expect(page.locator('.bound-formula button')).toHaveText('3,756')
+  await page.getByLabel('Strong power').selectOption('6')
+  await expect(page).toHaveURL(/graph=7-6#sets$/)
+  await page.getByText('Graph details').click()
   await button(page, 'Reset graph').click()
-  await expect(page).toHaveURL(/graph=7-7#explorer$/)
-  await expect(page.locator('.set-size strong')).toHaveText('3,756')
+  await expect(page).toHaveURL(/graph=7-7#sets$/)
+  await expect(page.locator('.bound-formula button')).toHaveText('3,756')
   await page.reload()
-  await expect(page.locator('.set-size strong')).toHaveText('3,756')
+  await expect(page.locator('.bound-formula button')).toHaveText('3,756')
 })
 
 test('inspects, edits and restores the 33-word construction', async ({ page }) => {
@@ -25,18 +29,18 @@ test('inspects, edits and restores the 33-word construction', async ({ page }) =
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.paper-vertices button')).toHaveCount(49)
   await expect(page.locator('canvas')).toHaveCount(0)
-  await button(page, 'View vertices').click()
+  await button(page, 'Codewords').click()
   await button(page, '(0, 0, 0)').click()
   await button(page, 'Remove from set').click()
-  await expect(page.locator('.set-size strong')).toHaveText('32')
+  await expect(page.locator('.bound-formula button')).toHaveText('32')
   await button(page, 'Inspect vertex (0, 0, 0)').click()
   await button(page, 'Add to set').click()
-  await expect(page.locator('.set-size strong')).toHaveText('33')
+  await expect(page.locator('.bound-formula button')).toHaveText('33')
   await button(page, 'Inspect vertex (1, 0, 0)').click()
   await expect(page.locator('.inspector')).toContainText('Adjacent')
   await expect(button(page, 'Add to set')).toHaveCount(0)
-  await button(page, 'Restore').click()
-  await expect(page.locator('.identity h1')).toContainText('Cyclic layers')
+  await button(page, 'Restore original').click()
+  await expect(page.locator('.graph-details')).toContainText('Cyclic layers')
 })
 
 test('changes the graph without losing keyboard focus and toggles edge visibility', async ({
@@ -46,9 +50,10 @@ test('changes the graph without losing keyboard focus and toggles edge visibilit
   page.on('pageerror', (err) => errors.push(err.message))
   await page.goto('/?graph=7-3')
   for (const direction of ['Increase', 'Decrease', 'Increase', 'Decrease']) {
-    const step = button(page, direction + ' strong power')
-    await step.click()
-    await expect(page.locator('.set-size strong')).toHaveText(
+    const step = page.getByLabel('Strong power')
+    await step.focus()
+    await step.selectOption(direction === 'Increase' ? '4' : '3')
+    await expect(page.locator('.bound-formula button')).toHaveText(
       direction === 'Increase' ? '108' : '33',
     )
     await expect(step).toBeFocused()
@@ -60,7 +65,7 @@ test('changes the graph without losing keyboard focus and toggles edge visibilit
   await expect(page.locator('.paper-network path')).not.toHaveCount(0)
   await button(page, 'Layer 1, 4 words').click()
   await expect(page.locator('.paper-vertices .member')).toHaveCount(4)
-  await button(page, 'Expand graph').click()
+  await button(page, 'Full screen').click()
   await expect(page.getByRole('navigation')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('navigation')).toBeVisible()
@@ -69,27 +74,28 @@ test('changes the graph without losing keyboard focus and toggles edge visibilit
 
 test('validates imported coordinates and preserves a custom set across tabs', async ({ page }) => {
   await page.goto('/?graph=7-3')
-  await button(page, 'Import a construction').click()
-  const text = page.getByRole('textbox', { name: 'Vertices or SAT model' })
+  await button(page, 'Check a set').click()
+  const text = page.getByRole('textbox', { name: 'Codewords' })
   await text.fill('0 0 0\n6 6 0')
-  await button(page, 'Verify and open').click()
+  await button(page, 'Check independent set').click()
   await expect(page.getByRole('alert')).toContainText('adjacent')
   await text.fill('0 0 0\n6 4 0')
-  await button(page, 'Verify and open').click()
-  await expect(page.locator('.set-size strong')).toHaveText('2')
+  await button(page, 'Check independent set').click()
+  await button(page, 'Show on graph').click()
+  await expect(page.locator('.bound-formula button')).toHaveText('2')
   await page.getByRole('link', { name: 'Shannon capacity' }).click()
   await page.goBack()
-  await expect(page.locator('.set-size strong')).toHaveText('2')
+  await expect(page.locator('.bound-formula button')).toHaveText('2')
 })
 
 test('paginates and filters the tenth power from a direct Explorer link', async ({ page }) => {
   await page.goto('/?graph=7-10#explorer')
-  await expect(page.locator('.set-size strong')).toHaveText('134,753', { timeout: 20000 })
+  await expect(page.locator('.bound-formula button')).toHaveText('134,753', { timeout: 20000 })
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
-  await button(page, 'View vertices').click()
+  await button(page, 'Codewords').click()
   const dialog = page.getByRole('dialog')
   const items = dialog.locator('.vertex-list button')
-  await expect(items).toHaveCount(30)
+  await expect(items).toHaveCount(36)
   await expect(button(page, 'Previous page')).toBeDisabled()
   const first = await items.first().innerText()
   await button(page, 'Next page').click()
@@ -109,7 +115,7 @@ test('fits mobile views and scrolls the selected point into view', async ({ page
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto('/#explorer')
   await button(page, 'Graph').click()
-  await button(page, 'View vertices').click()
+  await button(page, 'Codewords').click()
   await page.getByRole('dialog').locator('.vertex-list button').first().click()
   await expect(page.locator('.inspector')).toBeInViewport()
   await button(page, 'Table').click()
@@ -148,7 +154,7 @@ test('wraps a one-dimensional interval from the last cell to the first', async (
   }
   await cells.first().click()
   await expect(page.locator('.inspector')).toContainText('(4)')
-  await expect(page.locator('.attribution a')).toHaveCount(0)
+  await expect(page.locator('.byline a')).toHaveCount(0)
 })
 
 test('links all five words and numbered squares of Figure 1 across both seams', async ({
@@ -221,8 +227,8 @@ test('keeps the complete square and keyboard wrap on the large cycle', async ({ 
 
 test('opens the layer of a chosen word in power four', async ({ page }) => {
   await page.goto('/?graph=7-4')
-  await expect(page.locator('.set-size strong')).toHaveText('108')
-  await button(page, 'View vertices').click()
+  await expect(page.locator('.bound-formula button')).toHaveText('108')
+  await button(page, 'Codewords').click()
   const word = page.locator('.vertex-list button').first()
   const label = await word.innerText()
   await word.click()
@@ -264,8 +270,8 @@ test('opens the 367-word example on a most populated layer and keeps its coordin
 }) => {
   await page.goto('/?graph=7-5')
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.set-size strong')).toHaveText('367')
-  await expect(page.locator('.attribution a')).toHaveAttribute(
+  await expect(page.locator('.bound-formula button')).toHaveText('367')
+  await expect(page.locator('.byline a')).toHaveAttribute(
     'href',
     'https://arxiv.org/abs/1808.07438',
   )
@@ -292,8 +298,8 @@ test('keeps the linked construction on Verify, including after reload', async ({
   await expect(page.getByLabel('Target k')).toHaveValue('367')
   await button(page, 'Check target').click()
   await expect(page.locator('.sat-outcome')).toContainText('367 distinct vertices')
-  await button(page, 'Open in Explorer').click()
-  await expect(page.locator('.set-size strong')).toHaveText('367')
+  await button(page, 'Show on graph').click()
+  await expect(page.locator('.bound-formula button')).toHaveText('367')
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -310,7 +316,8 @@ test('applies the system theme and keeps a manual choice across routes and reloa
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(button(page, 'Table')).toHaveAttribute('aria-pressed', 'true')
   await expect(table).toBeVisible()
-  await page.getByRole('link', { name: 'Verify', exact: true }).click()
+  await page.getByText('Graph details', { exact: true }).click()
+  await page.getByRole('link', { name: 'Verify with SAT', exact: true }).click()
   await page.reload()
   await expect(button(page, 'Switch to dark mode')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

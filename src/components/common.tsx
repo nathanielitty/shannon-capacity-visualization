@@ -1,4 +1,4 @@
-import { Minus, Plus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Dialog } from '@base-ui/react/dialog'
 import type { ReactNode } from 'react'
 
@@ -17,41 +17,7 @@ export function Power({ n, d }: { n: number; d: number }) {
   )
 }
 
-export function Stepper({
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  set,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step?: number
-  set: (v: number) => void
-}) {
-  return (
-    <div className="stepper">
-      <button
-        aria-label={'Decrease ' + label}
-        disabled={value <= min}
-        onClick={() => set(value - step)}
-      >
-        <Minus />
-      </button>
-      <output aria-label={label}>{value}</output>
-      <button
-        aria-label={'Increase ' + label}
-        disabled={value >= max}
-        onClick={() => set(value + step)}
-      >
-        <Plus />
-      </button>
-    </div>
-  )
-}
+export const vertexLabel = (vertex: number[]) => '(' + vertex.join(', ') + ')'
 
 export function Modal({
   title,

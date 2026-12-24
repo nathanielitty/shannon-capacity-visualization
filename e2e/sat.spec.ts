@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/?graph=7-3#sat')
 })
 
-test('checks a catalog witness and opens that construction in Explorer', async ({ page }) => {
+test('checks a catalog witness and opens that construction on the graph', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Cycle length', exact: true }).selectOption('9')
   await page.getByRole('combobox', { name: 'Power', exact: true }).selectOption('2')
   await expect(page.getByLabel('Target k')).toHaveValue('18')
@@ -33,11 +33,12 @@ test('checks a catalog witness and opens that construction in Explorer', async (
   expect(witness.problem).toMatchObject({ n: 9, d: 2, k: 18 })
   expect(witness.result.vertices).toHaveLength(18)
 
-  await page.getByRole('button', { name: 'Open in Explorer' }).click()
-  await expect(page).toHaveURL(/#explorer$/)
-  await expect(page.getByRole('complementary')).toContainText('18 of 81 vertices')
-  await page.getByRole('button', { name: 'View vertices' }).click()
-  await expect(page.getByRole('dialog')).toContainText('18 vertices')
+  await page.getByRole('button', { name: 'Show on graph' }).click()
+  await expect(page).toHaveURL(/#sets$/)
+  await expect(page.locator('.bound-formula button')).toHaveText('18')
+  await expect(page.locator('.graph-counts')).toContainText('81 vertices')
+  await page.getByRole('button', { name: 'Codewords' }).click()
+  await expect(page.getByRole('dialog')).toContainText('18 codewords')
 })
 
 test('replays a pinned UNSAT proof and rejects an incomplete tree', async ({ page }) => {
@@ -92,5 +93,5 @@ test('exports the five-cycle CNF and validates imported models against its edges
   await expect(page.getByRole('heading', { name: 'SAT', exact: true })).toBeVisible()
   await loadResult(page, 's SATISFIABLE\nv 1 -2 -3 -4 5 0\n', 'invalid.txt')
   await expect(page.getByRole('alert')).toContainText('adjacent')
-  await expect(page.getByRole('button', { name: 'Open in Explorer' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Show on graph' })).toBeHidden()
 })

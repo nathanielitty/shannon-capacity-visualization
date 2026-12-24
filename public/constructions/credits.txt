@@ -23,8 +23,8 @@ File          Codewords    Construction
 The JSON files contain complete sets in factored form. For each label
 pair in rows, concatenate every word of the first block with every word
 of the second block. The site checks the two factors and every pair of
-products before displaying a size. A dagger in the table also marks
-products that use one of these unpublished sets.
+products before displaying a size. When a product uses one of these
+sets, the source line identifies the unpublished factor.
 
 The C15 construction combines a three-coordinate set with a regrouping
 of Henry Chan Jung’s four-coordinate auxiliary construction, CC BY 4.0.

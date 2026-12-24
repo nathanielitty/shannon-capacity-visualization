@@ -1,163 +1,172 @@
-import { Check, RotateCcw, Download, ExternalLink, List, Upload } from 'lucide-react'
-import { type Construction, defaultConstruction } from '../data/catalog'
+import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
+import { defaultConstruction } from '../data/catalog'
+import { type Bound, type WordSet } from '../data/bounds'
+import { MATRIX_LIMIT } from '../math/matrix'
 import type { Vertex } from '../math/cycles'
-import { downloadText, formatVertices } from '../sat/encoding'
-import { boundFor, usesTeamResult } from '../data/bounds'
-import { count, decimal, Stepper, cycles, powers } from './common'
+import { count, cycles, decimal, Power, powers, vertexLabel } from './common'
+import { Selector, Source } from './Library'
 
-export interface Graph {
-  n: number
-  d: number
-  vertices: Vertex[]
-  custom?: boolean
-}
-export interface ExplorerProps extends Graph {
+export interface ExplorerProps {
+  bound: Bound
+  words?: WordSet
+  custom: boolean
+  full: boolean
+  toggleFull: () => void
   initialLayer?: number
   initialTable: boolean
-  active: boolean
-  load: (n: number, d: number) => void
-  onImport: () => void
+  failed: boolean
+  showWords: boolean
+  closeWords: () => void
+  retry: () => void
+  choose: (n: number, d: number) => void
+  check: () => void
+  update: () => void
   onEdit: (v: Vertex[]) => void
 }
-export const vertexLabel = (vertex: Vertex) => '(' + vertex.join(', ') + ')'
+export type Panel = 'bounds' | 'matrix' | 'words'
 
-interface Props extends ExplorerProps {
-  source?: Construction
-  openList: () => void
-}
-
-export function Parameters({ n, d, load }: Pick<ExplorerProps, 'n' | 'd' | 'load'>) {
+export function LayerStepper({
+  fixed,
+  step,
+  canStep,
+}: {
+  fixed: Vertex
+  step: (direction: -1 | 1) => void
+  canStep: boolean
+}) {
+  if (!fixed.length) return null
   return (
-    <div className="params">
-      <div className="param">
-        <span>
-          Cycle length <i className="math">n</i>
-        </span>
-        <Stepper
-          label="cycle length"
-          min={cycles[0]}
-          max={cycles[cycles.length - 1]}
-          step={2}
-          value={n}
-          set={(v) => load(v, d)}
-        />
-      </div>
-      <div className="param">
-        <span>
-          Strong power <i className="math">d</i>
-        </span>
-        <Stepper
-          label="strong power"
-          min={powers[0]}
-          max={powers[powers.length - 1]}
-          value={d}
-          set={(v) => load(n, v)}
-        />
-      </div>
+    <div className="layer-stepper">
       <button
-        aria-label="Reset graph"
-        title="Reset graph"
         className="icon-btn"
-        onClick={() => load(defaultConstruction.n, defaultConstruction.d)}
+        aria-label="Previous occupied layer"
+        disabled={!canStep}
+        onClick={() => step(-1)}
       >
-        <RotateCcw />
+        <ChevronLeft />
+      </button>
+      <span aria-live="polite">Layer {fixed.length === 1 ? fixed[0] : vertexLabel(fixed)}</span>
+      <button
+        className="icon-btn"
+        aria-label="Next occupied layer"
+        disabled={!canStep}
+        onClick={() => step(1)}
+      >
+        <ChevronRight />
       </button>
     </div>
   )
 }
 
-export default function Controls({
-  n,
-  d,
-  vertices,
-  custom,
-  load,
-  onImport,
-  openList,
-  source,
-}: Props) {
-  const size = vertices.length
-  const lower = size ** (1 / d)
+type ControlProps = ExplorerProps & { open: (panel: Panel) => void }
+export function Parameters({ bound, words, custom, choose, failed, retry, open }: ControlProps) {
+  const { n, d } = bound
+  const size = words?.size ?? 0
   return (
-    <aside className="controls">
-      <section>
-        <h2>
-          Independent set{' '}
-          {size > 0 && (
-            <span title="No two selected vertices share an edge" className="verified">
-              <Check /> Verified
-            </span>
-          )}
-        </h2>
-        {(size > 0 || custom) && (
-          <div className="set-size">
-            <strong>{count(size)}</strong> <span>of {count(n ** d)} vertices</span>
-          </div>
-        )}
-        {source && (
-          <div className="attribution">
-            <span>
-              {source.status} ·{' '}
-              <a
-                href={source.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={'Source, ' + source.source}
-                title={source.source}
-              >
-                {source.source} <ExternalLink />
-              </a>
-            </span>
-          </div>
-        )}
-        {!custom && !source && (
-          <div className="attribution">
-            <a href={size ? '#sets' : '#codewords'}>
-              {size
-                ? usesTeamResult(boundFor(n, d))
-                  ? 'Product with unpublished team data'
-                  : 'Product factors'
-                : 'Set too large to draw. View codewords'}
-            </a>
-          </div>
-        )}
-        {custom && (
-          <div className="attribution">
-            {size ? 'Custom construction' : 'Select a vertex or import a set.'}
-            <button className="link-btn" onClick={() => load(n, d)}>
-              Restore
+    <section className="lookup-fields" aria-label="Independent set">
+      <div className="lookup-params">
+        <Selector label="Cycle length" value={n} options={cycles} set={(x) => choose(x, d)} />
+        <Selector label="Strong power" value={d} options={powers} set={(x) => choose(n, x)} />
+      </div>
+      <div className="result" aria-live="polite">
+        {words ? (
+          <>
+            <h1
+              className="bound-formula"
+              aria-label={
+                custom
+                  ? 'Custom set of ' + size + ' vertices'
+                  : 'Independence number of C' + n + ' power ' + d + ' is at least ' + size
+              }
+            >
+              {custom ? (
+                <>
+                  |<i>S</i>| ={' '}
+                </>
+              ) : (
+                <>
+                  <i>α</i>(<Power n={n} d={d} />) ≥{' '}
+                </>
+              )}
+              <button onClick={() => open('words')} disabled={!size} title="View codewords">
+                {count(size)}
+              </button>
+            </h1>
+            <div className="byline">
+              {custom ? (
+                <>
+                  Custom set ·{' '}
+                  <button className="link-btn" onClick={() => choose(n, d)}>
+                    Restore original
+                  </button>
+                </>
+              ) : (
+                <Source {...bound} />
+              )}
+            </div>
+          </>
+        ) : failed ? (
+          <p role="alert">
+            Could not verify this set.{' '}
+            <button className="link-btn" onClick={retry}>
+              Try again
             </button>
-          </div>
+          </p>
+        ) : (
+          <p role="status">Checking codewords…</p>
         )}
-        <div className="set-tools">
-          <button className="btn" disabled={!size} onClick={openList}>
-            <List /> View vertices
+      </div>
+    </section>
+  )
+}
+
+export function Resources({ bound, words, custom, check, open, choose }: ControlProps) {
+  const { n, d } = bound
+  const total = n ** d
+  const edges = BigInt(total) * BigInt((3 ** d - 1) / 2)
+  const reset = n !== defaultConstruction.n || d !== defaultConstruction.d
+  return (
+    <section className="resources" aria-label="Construction data">
+      <div className="data-links">
+        <button className="link-btn" disabled={!words?.size} onClick={() => open('words')}>
+          Codewords
+        </button>
+        {total <= MATRIX_LIMIT && (
+          <button className="link-btn" onClick={() => open('matrix')}>
+            Adjacency matrix
           </button>
-          <button
-            className="btn"
-            title="Import a construction"
-            aria-label="Import a construction"
-            onClick={onImport}
-          >
-            <Upload />
-          </button>
-          <button
-            className="btn"
-            disabled={!size}
-            title="Download vertices"
-            aria-label="Download vertices"
-            onClick={() =>
-              downloadText('C' + n + '-' + d + '-' + size + '.txt', formatVertices(vertices))
-            }
-          >
-            <Download />
-          </button>
+        )}
+      </div>
+      <div className="lookup-actions">
+        <button className="link-btn" onClick={() => open('bounds')}>
+          Independence numbers
+        </button>
+        <button className="link-btn" onClick={check}>
+          Check a set
+        </button>
+      </div>
+      <details className="graph-details">
+        <summary>Graph details</summary>
+        <div>
+          <p className="graph-counts">
+            {count(total)} vertices · {count(edges)} edges
+          </p>
+          {!!words?.size && <p>Capacity lower bound ≈ {decimal(words.size ** (1 / d))}</p>}
+          {!custom && bound.parts.length === 1 && <p>{bound.parts[0].name}</p>}
+          <div className="detail-tools">
+            {words?.vertices && <a href="#sat">Verify with SAT</a>}
+            {reset && (
+              <button
+                className="link-btn"
+                onClick={() => choose(defaultConstruction.n, defaultConstruction.d)}
+              >
+                <RotateCcw />
+                Reset graph
+              </button>
+            )}
+          </div>
         </div>
-      </section>
-      <section className="related">
-        {size > 0 && <p>Capacity lower bound ≈ {decimal(lower)}</p>}
-        <a href="#sat">Verify</a>
-      </section>
-    </aside>
+      </details>
+    </section>
   )
 }

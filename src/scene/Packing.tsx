@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Vertex } from '../math/cycles'
-import { vertexLabel } from '../components/Controls'
+import { vertexLabel } from '../components/common'
 import { moveOnGrid } from './gridNavigation'
 import { sectionAt, type Section } from './packing'
 
@@ -43,36 +43,70 @@ interface Props {
   groups: Map<number, Vertex[]>
   n: number
   fixed: Vertex
-  changeSlice?: (index: number) => void
   select: (word: Vertex) => void
   selected?: Vertex
 }
 
-export default function Packing({ groups, n, fixed, changeSlice, select, selected }: Props) {
-  const [hover, setHover] = useState<number | null>(null)
-  const [cursor, setCursor] = useState(0)
-  const expanded = Boolean(changeSlice)
+type Hover = { hover: number | null; setHover: (id: number | null) => void }
+
+export function Planes({
+  groups,
+  n,
+  fixed,
+  emphasis,
+  changeSlice,
+}: Pick<Props, 'groups' | 'n' | 'fixed'> & {
+  emphasis?: Vertex
+  changeSlice: (z: number) => void
+}) {
   const layers = useMemo(
-    () =>
-      expanded && fixed.length
-        ? range(n).map((z) => sectionAt(groups, n, [z, ...fixed.slice(1)]))
-        : null,
-    [groups, n, fixed, expanded],
+    () => range(n).map((z) => sectionAt(groups, n, [z, ...fixed.slice(1)])),
+    [groups, n, fixed],
   )
-  const section = useMemo(
-    () => layers?.[fixed[0]] ?? sectionAt(groups, n, fixed),
-    [fixed, groups, layers, n],
+  return (
+    <div className="planes" role="group" aria-label="Cross sections">
+      <h3>Layers</h3>
+      <div className="plane-index">
+        {layers.map((layer, i) => (
+          <button
+            key={i}
+            aria-label={
+              'Plane ' + i + ', ' + layer.starts + (layer.starts === 1 ? ' origin' : ' origins')
+            }
+            title={
+              'Layer ' + i + ' · ' + layer.starts + (layer.starts === 1 ? ' start' : ' starts')
+            }
+            aria-pressed={fixed[0] === i}
+            onClick={() => changeSlice(i)}
+          >
+            <Diagram section={layer} n={n} emphasis={emphasis} />
+            <span>{i}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   )
+}
+
+export default function Packing({
+  n,
+  fixed,
+  select,
+  selected,
+  section,
+  hover,
+  setHover,
+}: Omit<Props, 'groups'> & Hover & { section: Section }) {
+  const [cursor, setCursor] = useState(0)
   const labels = range(n)
   const hovered = hover === null ? undefined : section.cells[hover]
   const active =
     hovered ??
     (selected && section.tiles.find(({ word }) => word.every((v, i) => v === selected[i])))
-  const emphasis = active?.word
   const carry = section.tiles.length - section.starts
   const columns = 'repeat(' + n + ',1fr)'
   return (
-    <div className="packing numbered-packing">
+    <div className="packing numbered-packing" data-layered={!!fixed.length || undefined}>
       <div className="packing-figure">
         <div className="plot-body">
           <div className="board" style={{ '--tracks': columns, '--n': n } as React.CSSProperties}>
@@ -141,78 +175,42 @@ export default function Packing({ groups, n, fixed, changeSlice, select, selecte
             </div>
           </div>
         </div>
-        {layers && changeSlice && (
-          <div className="planes" role="group" aria-label="Cross sections">
-            <h3>Cross sections</h3>
-            <div className="plane-index">
-              {layers.map((layer, i) => (
-                <button
-                  key={i}
-                  aria-label={
-                    'Plane ' +
-                    i +
-                    ', ' +
-                    layer.starts +
-                    (layer.starts === 1 ? ' origin' : ' origins')
-                  }
-                  aria-pressed={fixed[0] === i}
-                  onClick={() => {
-                    setHover(null)
-                    changeSlice(i)
-                  }}
-                >
-                  <Diagram section={layer} n={n} emphasis={emphasis} />
-                  <span className="plane-name">
-                    <i className="math">
-                      x<sub>3</sub>
-                    </i>{' '}
-                    = {i}
-                  </span>
-                  <span className="plane-size">
-                    {layer.starts} {layer.starts === 1 ? 'start' : 'starts'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
-      {changeSlice && (
-        <div className="packing-key">
+
+      <div className="packing-key">
+        <span>
+          <i className="symbol start" />
+          {section.starts}{' '}
+          {fixed.length === 0
+            ? section.starts === 1
+              ? 'word'
+              : 'words'
+            : section.starts === 1
+              ? 'starts here'
+              : 'start here'}
+        </span>
+        {fixed.length > 0 && (
           <span>
-            <i className="symbol start" />
-            {section.starts}{' '}
-            {fixed.length === 0
-              ? section.starts === 1
-                ? 'word'
-                : 'words'
-              : section.starts === 1
-                ? 'starts here'
-                : 'start here'}
+            <i className="symbol carry" />
+            {carry}{' '}
+            {fixed.length === 1 ? 'from plane ' + ((fixed[0] + n - 1) % n) : 'from other planes'}
           </span>
-          {fixed.length > 0 && (
-            <span>
-              <i className="symbol carry" />
-              {carry}{' '}
-              {fixed.length === 1 ? 'from plane ' + ((fixed[0] + n - 1) % n) : 'from other planes'}
-            </span>
+        )}
+        <span>
+          <i className="symbol empty" />
+          {n * n - section.tiles.length * 4} empty cells
+        </span>
+        <output>
+          {active ? (
+            <>
+              {'Box ' + active.rank + ' · '}
+              {vertexLabel(active.word)}
+            </>
+          ) : (
+            section.tiles.length * 4 + ' / ' + n * n + ' covered'
           )}
-          <span>
-            <i className="symbol empty" />
-            {n * n - section.tiles.length * 4} empty cells
-          </span>
-          <output>
-            {active ? (
-              <>
-                {'Box ' + active.rank + ' · '}
-                {vertexLabel(active.word)}
-              </>
-            ) : (
-              section.tiles.length * 4 + ' / ' + n * n + ' covered'
-            )}
-          </output>
-        </div>
-      )}
+        </output>
+      </div>
     </div>
   )
 }

@@ -16,13 +16,16 @@ test('looks up a power, downloads a checked witness and exports an identical mat
   page,
 }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Independent sets')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    'Independence number of C7 power 7 is at least 3756',
+  )
+  await expect(page.locator('header')).not.toContainText('Odd Cycles')
   await expect(page.locator('.bound-formula')).toContainText('≥ 3,756')
-  await expect(page.locator('.byline')).toHaveText('Unpublished · Itty, Rosin, & Reichman')
+  await expect(page.locator('.byline')).toHaveText('Itty, Rosin, & Reichman (unpublished)')
   await expect(button(page, 'Adjacency matrix')).toHaveCount(0)
   await expect(page.getByText('Graph generator')).toHaveCount(0)
   await expect(page.getByLabel('Strong power')).toHaveValue('7')
-  await expect(page.locator('.figure-tools button')).toHaveText(['Graph', 'Table'])
+  await expect(page.locator('.view-tools button')).toHaveText(['Graph', 'Table'])
   await expect(page.locator('.paper-vertices button')).toHaveCount(49)
   await expect(page.locator('.paper-vertices .member')).toHaveCount(3)
   const caption = page.locator('.layer-stepper span')
@@ -40,13 +43,13 @@ test('looks up a power, downloads a checked witness and exports an identical mat
     'aria-label',
     'Inspect vertex ' + coordinates + ', in set',
   )
-  await expect(page.locator('.disclaimer')).toContainText('outdated')
+  await expect(page.locator('.disclaimer')).toContainText('out of date')
   await page.getByLabel('Cycle length').selectOption('5')
   await page.getByLabel('Strong power').selectOption('2')
   await expect(page.locator('.bound-formula')).toContainText('≥ 5')
   await page.reload()
   await expect(page.getByLabel('Cycle length')).toHaveValue('5')
-  await expect(page.locator('.byline')).toContainText('Published · Mathew')
+  await expect(page.locator('.byline')).toContainText('Mathew & Östergård (published)')
   await button(page, 'Codewords').click()
   const text = await download(page, 'Download independent set TXT')
   const words = text
@@ -55,7 +58,7 @@ test('looks up a power, downloads a checked witness and exports an identical mat
     .map((line) => line.split(' ').map(Number))
   expect(words.length).toBe(5)
   expect(verify(words, 5, 2).valid).toBe(true)
-  await expect(page.locator('.codewords span')).toHaveCount(5)
+  await expect(page.locator('.codewords button')).toHaveCount(5)
   await page.keyboard.press('Escape')
   await button(page, 'Adjacency matrix').click()
   await expect(page.locator('.matrix-sample tr')).toHaveCount(12)
@@ -124,10 +127,10 @@ test('checks pasted words locally, catches bad rows and clears stale results', a
   await expect(dialog.getByRole('status')).toHaveCount(0)
   await text.fill('0 0\n2 1')
   await check.click()
-  await button(page, 'Open in Explorer').click()
-  await expect(page.locator('.set-size strong')).toHaveText('2')
-  await expect(page.locator('.identity h1')).toContainText('Custom construction')
-  await page.getByRole('link', { name: 'Independent sets' }).click()
+  await button(page, 'Show on graph').click()
+  await expect(page.locator('.bound-formula button')).toHaveText('2')
+  await expect(page.locator('.byline')).toContainText('Custom set')
+  await button(page, 'Restore original').click()
   await expect(page.locator('.bound-formula')).toContainText('≥ 10')
 })
 
@@ -166,7 +169,7 @@ test('pages through a large product, offers generator scripts and avoids dense a
   await pager.fill(String(Math.ceil(420002648 / 36)))
   await pager.press('Enter')
   await expect(page.locator('.list-nav')).toContainText('420,002,648 of 420,002,648')
-  const last = await page.locator('.codewords span').last().innerText()
+  const last = await page.locator('.codewords button').last().innerText()
   const base = (await readFile('public/constructions/15-8-extra.txt', 'utf8'))
     .trim()
     .split('\n')
@@ -174,6 +177,11 @@ test('pages through a large product, offers generator scripts and avoids dense a
     .trim()
     .split(/\s+/)
   expect(last).toBe('(' + [...base, '12', '14'].join(', ') + ')')
+  await page.locator('.codewords button').last().click()
+  await expect(page.locator('.inspector')).toContainText(last)
+  await expect(page.locator('.inspector')).toContainText('In the independent set')
+  await button(page, 'Graph').click()
+  await expect(button(page, 'Inspect vertex ' + last + ', in set')).toHaveClass(/tracked/)
 })
 
 test('rejects a malformed witness and permits a retry while leaving graph data available', async ({
@@ -204,7 +212,7 @@ test('fits the lookup and checker on a narrow phone', async ({ page }) => {
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
-test('opens the same numbered section in Explorer and resets it when the power changes', async ({
+test('keeps the same numbered section in full screen and resets it when the power changes', async ({
   page,
 }) => {
   await page.goto('/?graph=7-3#sets')
@@ -212,11 +220,14 @@ test('opens the same numbered section in Explorer and resets it when the power c
   await button(page, 'Table').click()
   const cells = await page.locator('.cell-targets button').allTextContents()
   expect(cells).toHaveLength(49)
-  await page.getByRole('link', { name: 'Open in Explorer' }).click()
+  await button(page, 'Full screen').click()
+  await expect(button(page, 'Exit full screen')).toBeVisible()
   await expect(page.locator('.view-tools button[aria-pressed=true]')).toHaveText('Table')
   await expect(page.locator('.cell-targets button')).toHaveText(cells)
-  await button(page, 'Decrease strong power').click()
-  await expect(page).toHaveURL(/graph=7-2#explorer$/)
+  await button(page, 'Exit full screen').click()
+  await expect(page.locator('.cell-targets button')).toHaveText(cells)
+  await page.getByLabel('Strong power').selectOption('2')
+  await expect(page).toHaveURL(/graph=7-2#sets$/)
   await expect(button(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -225,18 +236,20 @@ test('distinguishes a team certificate, a product using it and a public derivati
 }) => {
   await page.goto('/?graph=15-9#sets')
   await expect(page.locator('.byline')).toContainText(
-    'Unpublished factor · Itty, Rosin, & Reichman',
+    'Itty, Rosin, & Reichman (unpublished factor)',
   )
-  await button(page, 'All lower bounds').click()
-  await expect(page.locator('.all-bounds sup')).toHaveCount(12)
-  await page.getByRole('button', { name: /C13 power 8, 2,443,369 codewords, unpublished/ }).click()
+  await button(page, 'Independence numbers').click()
+  await expect(page.getByRole('dialog')).toContainText('lower bound on the independence number')
+  await expect(page.locator('.all-bounds button')).toHaveCount(60)
+  await expect(page.getByRole('dialog')).not.toContainText('†')
+  await page.getByRole('button', { name: /C13 power 8, 2,443,369 codewords, lower bound/ }).click()
   await expect(page.locator('.bound-formula')).toContainText('2,443,369')
   await button(page, 'Codewords').click()
-  await expect(page.getByRole('dialog')).toContainText('Unpublished · Itty, Rosin, & Reichman')
-  await expect(page.locator('.codewords span')).toHaveCount(36)
+  await expect(page.getByRole('dialog')).toContainText('Itty, Rosin, & Reichman (unpublished)')
+  await expect(page.locator('.codewords button')).toHaveCount(36)
   await page.keyboard.press('Escape')
   await page.goto('/?graph=11-9#sets')
-  await expect(page.locator('.byline')).toContainText('Derived · Z. Sparks')
+  await expect(page.locator('.byline')).toContainText('Z. Sparks (derived)')
 })
 test('withholds the bound and codewords if a compact witness fails verification', async ({
   page,

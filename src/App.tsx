@@ -1,20 +1,16 @@
-import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Activity, useEffect, useMemo, useState, useLayoutEffect, useRef } from 'react'
 import { ArrowUpRight, Moon, Sun } from 'lucide-react'
-import { boundFor, cycles, loadBound, powers, type WordSet } from './data/bounds'
+import { boundFor, cycles, loadBound, powers, wordSet, type WordSet } from './data/bounds'
 import { defaultConstruction, references } from './data/catalog'
 import { type Vertex } from './math/cycles'
 import Explorer from './components/Explorer'
-import type { Graph } from './components/Controls'
-import { Modal } from './components/common'
 import Verify from './components/Verify'
-import ImportSet from './components/ImportSet'
-import { Capacity, Lookup } from './components/Library'
+import { Capacity } from './components/Library'
 import SetChecker from './components/SetChecker'
 
 const tabs = {
   sets: 'Independent sets',
   bounds: 'Shannon capacity',
-  explorer: 'Explorer',
   sat: 'Verify',
 } as const
 type Tab = keyof typeof tabs
@@ -24,8 +20,8 @@ function route() {
   const id = params.get('graph')
   const [n, d] = (id ?? '').split('-').map(Number)
   const valid = cycles.includes(n) && powers.includes(d) && id === n + '-' + d
-  // Preserve existing bare graph links and the original Explorer start graph.
-  const tab: Tab = Object.hasOwn(tabs, hash) ? (hash as Tab) : valid && !hash ? 'explorer' : 'sets'
+  // Bare graph links and the old #explorer links open the same figure.
+  const tab: Tab = Object.hasOwn(tabs, hash) ? (hash as Tab) : 'sets'
   const bound = valid ? boundFor(n, d) : boundFor(defaultConstruction.n, defaultConstruction.d)
   const rawLayer = params.get('layer')
   const layer = Number(rawLayer)
@@ -39,7 +35,14 @@ function route() {
       ? layer
       : undefined
   const initialTable = params.get('view') === 'table'
-  return { tab, bound, showWords: hash === 'codewords', initialLayer, initialTable }
+  return {
+    tab,
+    bound,
+    full: hash === 'figure',
+    showWords: hash === 'codewords',
+    initialLayer,
+    initialTable,
+  }
 }
 
 function ThemeToggle() {
@@ -63,19 +66,17 @@ function ThemeToggle() {
 }
 
 export default function App() {
-  const [{ tab, bound, showWords, initialLayer, initialTable }, setRoute] = useState(route)
+  const [{ tab, bound, full, showWords, initialLayer, initialTable }, setRoute] = useState(route)
   const { n, d } = bound
   const [loaded, setLoaded] = useState<{ bound: typeof bound; words?: WordSet }>()
-  const [custom, setCustom] = useState<Graph>()
+  const [custom, setCustom] = useState<{ n: number; d: number; vertices: Vertex[] }>()
   const [revision, bump] = useState(0)
-  const [dialog, setDialog] = useState<'import' | 'update' | 'check'>()
-  const [visited, setVisited] = useState(tab === 'explorer')
-  const restoreFocus = useRef<string | null>(null)
+  const [dialog, setDialog] = useState<'update' | 'check'>()
   const checked = loaded?.bound === bound
   const words = checked ? loaded.words : undefined
   const own = custom?.n === n && custom.d === d ? custom : undefined
-  const graph = own ?? { n, d, vertices: words?.vertices ?? [], custom: !words }
-  const needsSet = tab !== 'bounds' && !checked
+  const edited = useMemo(() => own && wordSet([own.vertices]), [own])
+  const needsSet = tab !== 'bounds' && !checked && !own
   useEffect(() => {
     if (!needsSet) return
     const controller = new AbortController()
@@ -93,10 +94,9 @@ export default function App() {
   useEffect(() => {
     function change() {
       const next = route()
-      if (next.tab === 'explorer') setVisited(true)
       setRoute(next)
       setDialog(undefined)
-      if (!next.showWords) window.scrollTo(0, 0)
+      if (!next.showWords && !next.full) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
     window.addEventListener('popstate', change)
@@ -106,55 +106,54 @@ export default function App() {
     }
   }, [])
   useEffect(() => {
-    document.title = tabs[tab] + ' · Odd Cycles'
+    document.title =
+      tab === 'bounds'
+        ? 'Shannon capacity of odd cycles'
+        : tabs[tab] + ' · Shannon capacity of odd cycles'
   }, [tab])
 
-  function navigate(n: number, d: number, next: Tab, vertices?: Vertex[]) {
+  // Changing parameters replaces the diagram. Keep keyboard users on the control they changed.
+  const restore = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (!restore.current) return
+    document.getElementById(restore.current)?.focus({ preventScroll: true })
+    restore.current = null
+  }, [revision])
+  function choose(n: number, d: number, vertices?: Vertex[]) {
+    restore.current = document.activeElement?.closest('.lookup-params')
+      ? document.activeElement.id
+      : null
     const url = new URL(location.href)
     url.searchParams.set('graph', n + '-' + d)
     url.searchParams.delete('layer')
     url.searchParams.delete('view')
-    url.hash = next
+    url.hash = 'sets'
     history.replaceState(null, '', url)
     setDialog(undefined)
-    setCustom(vertices ? { n, d, vertices, custom: true } : undefined)
-    setVisited(next === 'explorer')
+    setCustom(vertices ? { n, d, vertices } : undefined)
     setRoute(route())
     bump((x) => x + 1)
   }
-  function load(n: number, d: number) {
-    restoreFocus.current = document.activeElement?.closest('.params')
-      ? document.activeElement.getAttribute('aria-label')
-      : null
-    if (checked && !words) setLoaded(undefined)
-    navigate(n, d, 'explorer')
+  function toggleFull() {
+    if (full && history.state?.figure) {
+      history.back()
+      return
+    }
+    const url = new URL(location.href)
+    url.hash = full ? 'sets' : 'figure'
+    if (full) history.replaceState(null, '', url)
+    else history.pushState({ figure: true }, '', url)
+    setRoute(route())
   }
-  const onOpen = (n: number, d: number, vertices: Vertex[]) => {
-    navigate(n, d, 'explorer', vertices)
+
+  function onOpen(n: number, d: number, vertices: Vertex[]) {
+    choose(n, d, vertices)
     window.scrollTo(0, 0)
   }
 
-  // Changing graphs remounts the explorer. Restore the stepper once it is ready.
-  useLayoutEffect(() => {
-    const label = restoreFocus.current
-    if (!label || !checked) return
-    restoreFocus.current = null
-    if (document.activeElement !== document.body) return
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.params button'))
-    const target = buttons.find((button) => button.getAttribute('aria-label') === label)
-    const next = target?.disabled
-      ? target.closest('.stepper')?.querySelector<HTMLButtonElement>('button:enabled')
-      : target
-    next?.focus({ preventScroll: true })
-  }, [revision, checked])
-
   return (
     <>
-      <header className="topbar">
-        <a className="brand" href="./">
-          <img src={import.meta.env.BASE_URL + 'cycle.svg'} alt="" width="32" height="32" />
-          Odd Cycles
-        </a>
+      <header className="topbar" hidden={full}>
         <nav aria-label="Main">
           {(['sets', 'bounds'] as const).map((t) => (
             <a key={t} href={'#' + t} aria-current={tab === t ? 'page' : undefined}>
@@ -169,38 +168,34 @@ export default function App() {
           <ThemeToggle />
         </div>
       </header>
-      {(tab === 'sets' || (tab === 'explorer' && words && !words.vertices && !own)) && (
-        <Lookup
-          bound={bound}
-          words={words}
-          showWords={showWords}
-          failed={checked && !words}
-          check={() => setDialog('check')}
-          update={() => setDialog('update')}
-          choose={(n, d) => navigate(n, d, 'sets')}
-          retry={() => setLoaded(undefined)}
-        />
-      )}
-      {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
-      {(own || (checked && (!words || words.vertices))) && visited && (
-        <Activity mode={tab === 'explorer' ? 'visible' : 'hidden'}>
+      {(tab === 'sets' || checked || own) && (
+        <Activity mode={tab === 'sets' ? 'visible' : 'hidden'}>
           <Explorer
             key={[n, d, revision, initialLayer, initialTable].join('-')}
+            bound={bound}
+            words={edited ?? words}
+            custom={!!own}
+            failed={checked && !words && !own}
+            showWords={showWords}
+            closeWords={() => {
+              history.replaceState(null, '', '#sets')
+              setRoute(route())
+            }}
             initialLayer={initialLayer}
             initialTable={initialTable}
-            active={tab === 'explorer'}
-            {...graph}
-            load={load}
-            onImport={() => setDialog('import')}
-            onEdit={(vertices) => setCustom({ n, d, vertices, custom: true })}
+            full={full}
+            toggleFull={toggleFull}
+            choose={choose}
+            check={() => setDialog('check')}
+            update={() => setDialog('update')}
+            retry={() => setLoaded(undefined)}
+            onEdit={(vertices) => setCustom({ n, d, vertices })}
           />
         </Activity>
       )}
-      {tab === 'sat' && (checked || own) && <Verify {...graph} onOpen={onOpen} />}
-      {dialog === 'import' && (
-        <Modal title="Import a construction" close={() => setDialog(undefined)}>
-          <ImportSet n={n} d={d} onOpen={onOpen} />
-        </Modal>
+      {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
+      {tab === 'sat' && (checked || own) && (
+        <Verify n={n} d={d} vertices={own?.vertices ?? words?.vertices ?? []} onOpen={onOpen} />
       )}
       {(dialog === 'update' || dialog === 'check') && (
         <SetChecker
@@ -211,14 +206,14 @@ export default function App() {
           close={() => setDialog(undefined)}
         />
       )}
-      {(tab === 'explorer' || tab === 'sat') &&
+      {tab === 'sat' &&
         !own &&
         !words &&
         (checked ? (
           <div className="loading" role="alert">
-            Could not verify this construction. Showing an empty set.
-            <button className="link-btn" onClick={() => setCustom(graph)}>
-              Dismiss
+            Could not verify this construction.
+            <button className="link-btn" onClick={() => setLoaded(undefined)}>
+              Try again
             </button>
           </div>
         ) : (

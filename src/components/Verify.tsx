@@ -121,7 +121,7 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<VerifyProps, 
         <div className="sat-actions">
           {result.status === 'sat' && (
             <button className="btn" onClick={() => onOpen(n, d, result.vertices)}>
-              Open in Explorer <ArrowUpRight />
+              Show on graph <ArrowUpRight />
             </button>
           )}
           <button
@@ -304,8 +304,8 @@ export default function Verify(props: VerifyProps) {
               {pinned.length && pinned !== props.vertices
                 ? `Keep ${count(pinned.length)} pins from the file`
                 : sameGraph && props.vertices.length
-                  ? `Pin all ${count(props.vertices.length)} vertices from Explorer`
-                  : 'No Explorer vertices to pin for this graph'}
+                  ? `Pin all ${count(props.vertices.length)} vertices in this set`
+                  : 'No vertices to pin for this graph'}
             </label>
             <div className="sat-actions">
               <button className="btn primary" disabled={!valid || busy} type="submit">

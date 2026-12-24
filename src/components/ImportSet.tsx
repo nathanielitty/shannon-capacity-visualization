@@ -9,7 +9,7 @@ import type { ImportRequest, ImportResult } from '../sat/import.worker'
 import '../import.css'
 
 interface ImportSetProps {
-  suggest?: (n: number, d: number, vertices: Vertex[]) => void
+  suggest: (n: number, d: number, vertices: Vertex[]) => void
   n: number
   d: number
   onOpen: (n: number, d: number, vertices: Vertex[]) => void
@@ -47,8 +47,7 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
       request: { n: cycle, d: power, source: file ?? text },
       complete(data) {
         if ('error' in data) setError(data.error)
-        else if (suggest) setChecked(data.vertices)
-        else onOpen(cycle, power, data.vertices)
+        else setChecked(data.vertices)
       },
       failed: () => setError('Could not check this construction. Try again.'),
     })
@@ -99,12 +98,7 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
 
       <p id={hintId} className="import-hint">
         One vertex per line with {power === 1 ? 'one coordinate' : `${power} coordinates`} from 0 to{' '}
-        {cycle - 1}.{' '}
-        {!suggest && (
-          <>
-            For a SAT model, paste the solver’s <code>v</code> lines.
-          </>
-        )}
+        {cycle - 1}. For a SAT model, paste the solver’s <code>v</code> lines.
       </p>
 
       <div className="import-source">
@@ -150,7 +144,7 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
         ) : (
           <textarea
             className="field"
-            aria-label={suggest ? 'Codewords' : 'Vertices or SAT model'}
+            aria-label="Codewords"
             aria-describedby={hintId}
             aria-invalid={Boolean(error)}
             value={text}
@@ -183,9 +177,9 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
                 className="link-btn"
                 onClick={() => onOpen(cycle, power, checked)}
               >
-                Open in Explorer
+                Show on graph
               </button>
-              {suggest && checked.length > current && (
+              {checked.length > current && (
                 <button
                   type="button"
                   className="link-btn"
@@ -207,7 +201,7 @@ export default function ImportSet({ n, d, suggest, onOpen }: ImportSetProps) {
             <span>8 MiB · {count(maxImportVertices(cycle, power))} words max.</span>
           )}
           <button className="btn primary" disabled={busy || (!file && !text.trim())} type="submit">
-            {busy ? 'Checking…' : suggest ? 'Check independent set' : 'Verify and open'}
+            {busy ? 'Checking…' : 'Check independent set'}
           </button>
         </div>
       )}
