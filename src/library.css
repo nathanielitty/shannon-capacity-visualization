@@ -320,6 +320,9 @@
   font-size: 15px;
   line-height: 1.65;
 }
+.disclaimer p:first-child {
+  scroll-margin-bottom: 12px;
+}
 .disclaimer .link-btn {
   display: inline;
   font: inherit;

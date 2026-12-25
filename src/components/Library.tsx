@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import {
   bounds,
@@ -23,14 +23,17 @@ const address = ({ n, d }: Bound) => `?graph=${n}-${d}#codewords`
 
 export function Disclaimer() {
   const [showEmail, setShowEmail] = useState(false)
+  const contact = useRef<HTMLParagraphElement>(null)
+  function toggleEmail() {
+    setShowEmail(!showEmail)
+    if (!showEmail) {
+      requestAnimationFrame(() => contact.current?.scrollIntoView({ block: 'nearest' }))
+    }
+  }
   return (
     <footer className="disclaimer">
-      <p>
-        <button
-          className="link-btn"
-          aria-expanded={showEmail}
-          onClick={() => setShowEmail(!showEmail)}
-        >
+      <p ref={contact}>
+        <button className="link-btn" aria-expanded={showEmail} onClick={toggleEmail}>
           Contact me
         </button>{' '}
         if you know of a larger independent set or spot an error.
