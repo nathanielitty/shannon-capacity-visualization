@@ -20,7 +20,6 @@ export interface ExplorerProps {
   retry: () => void
   choose: (n: number, d: number) => void
   check: () => void
-  update: () => void
   onEdit: (v: Vertex[]) => void
 }
 export type Panel = 'bounds' | 'matrix' | 'words'

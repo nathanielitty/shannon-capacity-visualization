@@ -19,6 +19,10 @@ export function Power({ n, d }: { n: number; d: number }) {
 
 export const vertexLabel = (vertex: number[]) => '(' + vertex.join(', ') + ')'
 
+export function ContactEmail() {
+  return <strong className="contact-email">Email nathanielitty [at] gmail [dot] com</strong>
+}
+
 export function Modal({
   title,
   close,

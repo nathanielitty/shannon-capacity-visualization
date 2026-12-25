@@ -106,8 +106,10 @@ test('opens each capacity bound at its attaining set', async ({ page }) => {
   ])
   await expect(page.locator('.rates tbody tr').nth(1)).toContainText('Provisional')
   await button(page, 'Contact me').click()
-  await expect(page.getByRole('dialog')).toContainText('nathanielitty [at] gmail [dot] com')
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.disclaimer .contact-email')).toHaveText(
+    'Email nathanielitty [at] gmail [dot] com',
+  )
   for (const [n, d, size] of [
     [5, 2, 5],
     [7, 10, 134753],
@@ -161,14 +163,28 @@ test('checks pasted words locally, catches bad rows and clears stale results', a
   await expect(page.locator('.bound-formula')).toContainText('≥ 10')
 })
 
-test('the update flow checks uploads and offers no submission for a tie', async ({ page }) => {
-  await page.goto('/?graph=7-4#sets')
-  await button(page, 'Contact me').click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('complete independent set')
-  await expect(dialog).toContainText('nathanielitty [at] gmail [dot] com')
+test('Contact me reveals only the obfuscated address in place', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/')
+  const contact = button(page, 'Contact me')
+  const email = page.locator('.disclaimer .contact-email')
+  await expect(contact).toHaveAttribute('aria-expanded', 'false')
+  await expect(email).toHaveCount(0)
+  await contact.click()
+  await expect(contact).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(email).toHaveText('Email nathanielitty [at] gmail [dot] com')
+  await expect(email).toBeInViewport()
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Check a set' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await contact.press('Enter')
+  await expect(email).toHaveCount(0)
+})
+
+test('the checker validates uploads and offers no submission for a tie', async ({ page }) => {
+  await page.goto('/?graph=7-4#sets')
+  await button(page, 'Check a set').click()
+  const dialog = page.getByRole('dialog')
   await dialog.locator('input[type=file]').setInputFiles('public/constructions/7-4.txt')
   await button(page, 'Check independent set').click()
   await expect(dialog.getByRole('status')).toContainText('108 codewords')

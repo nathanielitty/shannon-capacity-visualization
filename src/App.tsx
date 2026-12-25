@@ -73,7 +73,7 @@ export default function App() {
   const { n, d } = bound
   const [custom, setCustom] = useState<{ n: number; d: number; vertices: Vertex[] }>()
   const [revision, bump] = useState(0)
-  const [dialog, setDialog] = useState<'update' | 'check'>()
+  const [checking, setChecking] = useState(false)
   const own = custom?.n === n && custom.d === d ? custom : undefined
   const { checked, words, retry } = useConstruction(bound, tab === 'sets' && !own)
   const edited = useMemo(() => own && wordSet([own.vertices]), [own])
@@ -82,7 +82,7 @@ export default function App() {
     function change() {
       const next = route()
       setRoute(next)
-      setDialog(undefined)
+      setChecking(false)
       if (!next.showWords && !next.full) window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
@@ -116,7 +116,7 @@ export default function App() {
     url.searchParams.delete('view')
     url.hash = 'sets'
     history.replaceState(null, '', url)
-    setDialog(undefined)
+    setChecking(false)
     setCustom(vertices ? { n, d, vertices } : undefined)
     setRoute(route())
     bump((x) => x + 1)
@@ -180,14 +180,13 @@ export default function App() {
             full={full}
             toggleFull={toggleFull}
             choose={choose}
-            check={() => setDialog('check')}
-            update={() => setDialog('update')}
+            check={() => setChecking(true)}
             retry={retry}
             onEdit={(vertices) => setCustom({ n, d, vertices })}
           />
         </Activity>
       )}
-      {tab === 'bounds' && <Capacity update={() => setDialog('update')} />}
+      {tab === 'bounds' && <Capacity />}
       {tab === 'sat' && (
         <Verify
           key={satBound.n + '-' + satBound.d}
@@ -196,15 +195,7 @@ export default function App() {
           onOpen={onOpen}
         />
       )}
-      {(dialog === 'update' || dialog === 'check') && (
-        <SetChecker
-          n={n}
-          d={d}
-          update={dialog === 'update'}
-          onOpen={onOpen}
-          close={() => setDialog(undefined)}
-        />
-      )}
+      {checking && <SetChecker n={n} d={d} onOpen={onOpen} close={() => setChecking(false)} />}
     </>
   )
 }

@@ -290,7 +290,7 @@ export default function Explorer(props: ExplorerProps) {
           )}
         </section>
       </div>
-      {!full && <Disclaimer update={props.update} />}
+      {!full && <Disclaimer />}
       {panel === 'bounds' && (
         <Modal title="Independence numbers" close={close}>
           <AllBounds

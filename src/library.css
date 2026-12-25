@@ -335,11 +335,10 @@
 .disclaimer p + p span {
   display: inline-block;
 }
-.submission {
-  margin-top: 16px;
-}
-.submission p + p {
-  margin-top: 8px;
+.contact-email {
+  display: block;
+  color: var(--text);
+  font-weight: 500;
 }
 .capacity > p {
   margin-top: 12px;

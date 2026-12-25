@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ArrowUpRight, ChevronDown, Download } from 'lucide-react'
 import {
   bounds,
@@ -14,22 +15,26 @@ import { adjacencyCSV } from '../math/matrix'
 import { adjacent, type Vertex } from '../math/cycles'
 import { digits } from '../scene/geometry'
 import { downloadText, formatVertices } from '../sat/encoding'
-import { count, decimal, Power } from './common'
+import { ContactEmail, count, decimal, Power } from './common'
 import VertexList from './VertexList'
 import '../library.css'
 
 const address = ({ n, d }: Bound) => `?graph=${n}-${d}#codewords`
 
-type UpdateProps = { update: () => void }
-
-export function Disclaimer({ update }: UpdateProps) {
+export function Disclaimer() {
+  const [showEmail, setShowEmail] = useState(false)
   return (
     <footer className="disclaimer">
       <p>
-        <button className="link-btn" onClick={update}>
+        <button
+          className="link-btn"
+          aria-expanded={showEmail}
+          onClick={() => setShowEmail(!showEmail)}
+        >
           Contact me
         </button>{' '}
         if you know of a larger independent set or spot an error.
+        {showEmail && <ContactEmail />}
       </p>
       <p>
         Values may be out of date.{' '}
@@ -100,7 +105,7 @@ export function Source(bound: Bound) {
   )
 }
 
-export function Capacity({ update }: UpdateProps) {
+export function Capacity() {
   return (
     <main className="reference capacity">
       <h1>Shannon capacity</h1>
@@ -199,7 +204,7 @@ export function Capacity({ update }: UpdateProps) {
         proved the exact value for <i>C</i>
         <sub>5</sub>.
       </p>
-      <Disclaimer update={update} />
+      <Disclaimer />
     </main>
   )
 }
