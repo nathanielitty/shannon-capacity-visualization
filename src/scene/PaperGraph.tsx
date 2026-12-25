@@ -80,10 +80,8 @@ export function WordLayers({
   )
 }
 
-export default function PaperGraph(
-  props: Props & { showEdges: boolean; pins?: ReadonlySet<number> },
-) {
-  const { n, groups, fixed, selected, select, showEdges, pins } = props
+export default function PaperGraph(props: Props & { showEdges: boolean }) {
+  const { n, groups, fixed, selected, select, showEdges } = props
   const words = useMemo(() => groups.get(indexOf(fixed, n)) ?? [], [groups, fixed, n])
   const members = new Set(words.map((v) => cellId(v, n)))
   const edges = useMemo(() => paperEdges(n), [n])
@@ -92,14 +90,13 @@ export default function PaperGraph(
   const active = selected && cellId(selected, n)
   const neighbors = new Set<number>()
   const routes = edges.map(({ a, b, wrap, path }) => {
-    const conflict = pins?.has(a) && pins.has(b)
     const incident = a === active || b === active
     if (incident) neighbors.add(a === active ? b : a)
     return (
       <path
         key={a + ',' + b}
         d={path}
-        className={conflict ? 'conflict' : incident ? 'incident' : wrap ? 'wrap' : undefined}
+        className={incident ? 'incident' : wrap ? 'wrap' : undefined}
       />
     )
   })
@@ -125,11 +122,7 @@ export default function PaperGraph(
               key={id}
               data-coordinates={label}
               tabIndex={cursor === id ? 0 : -1}
-              aria-label={
-                (pins ? 'Pin vertex ' : 'Inspect vertex ') +
-                vertexLabel(word) +
-                (chosen ? ', in set' : '')
-              }
+              aria-label={'Inspect vertex ' + vertexLabel(word) + (chosen ? ', in set' : '')}
               style={{
                 left: (100 * (word[0] + 0.85)) / size + '%',
                 bottom: (100 * (word[1] + 0.85)) / size + '%',
@@ -138,7 +131,7 @@ export default function PaperGraph(
                 (chosen ? 'member ' : '') +
                 (active === id ? 'tracked' : neighbors.has(id) ? 'neighbor' : '')
               }
-              aria-pressed={pins ? pins.has(id) : active === id}
+              aria-pressed={active === id}
               onFocus={() => setCursor(id)}
               onKeyDown={(e) => moveOnGrid(e, id, n, 'bottom-up')}
               onClick={() => select(word)}

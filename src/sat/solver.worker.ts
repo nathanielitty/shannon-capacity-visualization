@@ -1,17 +1,17 @@
 import type { Vertex } from '../math/cycles'
-import { catalog, loadVertices } from '../data/catalog'
 import { maxImportVertices, parseWitness, vertexId } from './encoding'
 import { verifyResult, type Problem, type Result } from './proof'
 import { MAX_SEARCH_VERTICES, solve } from './solve'
 
-export type CheckRequest = {
-  problem: Problem
-  file?: File
-  candidate?: Vertex[]
-  catalogBase?: string
-}
+export type CheckRequest = { problem: Problem } & (
+  { mode: 'verify'; candidate: Vertex[] } | { mode: 'search' } | { mode: 'file'; file: File }
+)
 export type CheckedResult = { problem: Problem; result: Result }
-export type CheckResponse = CheckedResult | { error: string }
+// The method describes this run. Never save it in a certificate or accept it from a file.
+export type CheckOutcome = CheckedResult & {
+  method: 'construction' | 'translated' | 'search' | 'direct' | 'file'
+}
+export type CheckResponse = CheckOutcome | { error: string }
 
 function readSaved(text: string): CheckedResult {
   const { problem, result }: CheckedResult = JSON.parse(text)
@@ -32,7 +32,7 @@ function readSaved(text: string): CheckedResult {
   }
 
   // Pass only certificate fields to the checker and back across the worker
-  // boundary. In particular, uploaded metadata cannot supply a catalog URL.
+  // boundary. Uploaded metadata cannot label a replay as a new search.
   const saved = { n, d, k, pinned }
   const { status, nodes } = result
   if (status === 'sat') {
@@ -65,9 +65,9 @@ async function readFile(file: File, current: Problem): Promise<CheckedResult> {
 }
 
 // Translation modulo n preserves adjacency. Try each alignment of the first
-// pin to a known word before searching, and recheck the result independently.
+// pin to a known word. Verification never falls through to a fresh search.
 function withPins(candidate: Vertex[], { n, d, pinned = [] }: Problem) {
-  if (!pinned.length || candidate === pinned) return candidate
+  if (!pinned.length) return candidate
   const ids = new Set(candidate.map((v) => vertexId(v, n)))
   if (pinned.every((v) => ids.has(vertexId(v, n)))) return candidate
   if (n ** d > MAX_SEARCH_VERTICES || pinned.length > candidate.length) return
@@ -88,25 +88,37 @@ function withPins(candidate: Vertex[], { n, d, pinned = [] }: Problem) {
   }
 }
 
-async function decide({ problem, candidate, catalogBase }: CheckRequest): Promise<CheckedResult> {
-  const { n, d, k, pinned } = problem
-  if (!candidate && catalogBase && !pinned?.length) {
-    const known = catalog.find((c) => c.n === n && c.d === d && c.size >= k)
-    // A failed fetch leaves the local decision procedure available offline.
-    if (known) candidate = await loadVertices(known, catalogBase).catch(() => undefined)
-  }
-  const witness = candidate && withPins(candidate, problem)
-  return {
-    problem,
-    result: witness ? { status: 'sat', vertices: witness, nodes: 0 } : solve(problem),
+async function decide(request: CheckRequest): Promise<CheckOutcome> {
+  const { problem } = request
+  switch (request.mode) {
+    case 'file':
+      return { ...(await readFile(request.file, problem)), method: 'file' }
+    case 'verify': {
+      const vertices = withPins(request.candidate, problem)
+      if (!vertices) {
+        throw new Error(
+          problem.n ** problem.d > MAX_SEARCH_VERTICES
+            ? 'The set does not contain every pin.'
+            : 'Neither this set nor its translations include every pin. Try a search with these pins.',
+        )
+      }
+      return {
+        problem,
+        method: vertices === request.candidate ? 'construction' : 'translated',
+        result: { status: 'sat', vertices, nodes: 0 },
+      }
+    }
+    case 'search': {
+      const result = solve(problem)
+      return { problem, result, method: result.nodes ? 'search' : 'direct' }
+    }
   }
 }
 
 self.onmessage = async ({ data }: MessageEvent<CheckRequest>) => {
   try {
-    const { problem, file } = data
-    const checked = file ? await readFile(file, problem) : await decide(data)
-    const undecided = !file && checked.result.status === 'unknown'
+    const checked = await decide(data)
+    const undecided = data.mode === 'search' && checked.result.status === 'unknown'
     if (!undecided && !verifyResult(checked.problem, checked.result)) {
       throw new Error('The result failed the independent check.')
     }

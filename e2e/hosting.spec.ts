@@ -33,7 +33,7 @@ test('the production policy allows the theme, graph, dialog and verification wor
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: 'SAT' }).click()
-  await page.getByRole('button', { name: 'Check target' }).click()
+  await page.getByRole('button', { name: 'Verify set' }).click()
   await expect(page.locator('.sat-outcome')).toContainText('108 distinct vertices')
   expect(violations).toEqual([])
 })

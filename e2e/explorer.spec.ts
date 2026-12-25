@@ -296,7 +296,7 @@ test('keeps the linked construction on SAT, including after reload', async ({ pa
   await expect(page.getByLabel('Target k')).toHaveValue('367')
   await page.reload()
   await expect(page.getByLabel('Target k')).toHaveValue('367')
-  await button(page, 'Check target').click()
+  await button(page, 'Verify set').click()
   await expect(page.locator('.sat-outcome')).toContainText('367 distinct vertices')
   await button(page, 'Show on graph').click()
   await expect(page.locator('.bound-formula button')).toHaveText('367')

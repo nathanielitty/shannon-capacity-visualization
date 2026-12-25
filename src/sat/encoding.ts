@@ -163,6 +163,32 @@ function parseCoordinates(line: string, d: number): Vertex {
   return tokens.map(Number)
 }
 
+// Pins need valid, distinct coordinates. Adjacent pins are a valid UNSAT instance.
+export function parsePins(text: string, n: number, d: number): Vertex[] {
+  if (text.length > MAX_IMPORT_BYTES) throw new Error('Use at most 8 MiB of pinned coordinates.')
+  const limit = maxImportVertices(n, d)
+  const pins: Vertex[] = []
+  const seen = new Set<number>()
+  let row = 0
+  for (const match of text.matchAll(/[^\r\n]*(?:\r\n?|\n|$)/g)) {
+    row++
+    const line = match[0].trim()
+    if (!line) continue
+    if (pins.length >= limit) throw new Error(`Use at most ${limit.toLocaleString('en-US')} pins.`)
+    try {
+      const vertex = parseCoordinates(line, d)
+      const id = vertexId(vertex, n)
+      if (seen.has(id)) throw new Error('This vertex is already pinned.')
+      seen.add(id)
+      pins.push(vertex)
+    } catch (error) {
+      if (error instanceof Error) throw new Error(`Row ${row}. ${error.message}`, { cause: error })
+      throw error
+    }
+  }
+  return pins
+}
+
 /**
  * Import a coordinate list, or project SAT solver output onto its vertices.
  * Recheck the witness directly, without trusting solver status or auxiliary

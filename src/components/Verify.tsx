@@ -1,78 +1,43 @@
 import { useMemo, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
-import PinBoard from './PinBoard'
+import { Download, Upload } from 'lucide-react'
+import { amount, Constraints, EncodingDetails } from './SatDetails'
 import { Selector } from './Library'
 import { useConstruction } from '../data/useConstruction'
 import type { ExportResult } from '../sat/export.worker'
 import { useWorkerTask } from './useWorkerTask'
-import { cycles, powers, Power, vertexLabel } from './common'
+import { count, cycles, powers, Power, vertexLabel } from './common'
 import type { Vertex } from '../math/cycles'
-import { boundFor, wordSet, type WordSet, type Bound } from '../data/bounds'
-import { downloadText, estimate, vertexFromId, vertexId } from '../sat/encoding'
-import { MAX_SEARCH_VERTICES, type Problem, type Result } from '../sat/proof'
-import type { CheckedResult, CheckRequest, CheckResponse } from '../sat/solver.worker'
+import { boundFor, type WordSet, type Bound } from '../data/bounds'
+import { downloadText, estimate, formatVertices, parsePins, vertexFromId } from '../sat/encoding'
+import { MAX_SEARCH_VERTICES, searchNodeLimit, type Problem, type Result } from '../sat/proof'
+import type { CheckOutcome, CheckRequest, CheckResponse } from '../sat/solver.worker'
 import '../sat.css'
 
 interface VerifyProps {
   initial: Bound
   current?: WordSet
-  onOpen: (n: number, d: number, vertices: Vertex[]) => void
+  custom: boolean
+  onOpen: (n: number, d: number, vertices?: Vertex[]) => void
 }
 
-const count = (x: number) =>
-  Number.isSafeInteger(x) ? x.toLocaleString('en-US') : `≈${x.toExponential(3)}`
-
-function EdgeClause({
-  n,
-  d,
-  pinned,
-  toggle,
-  busy,
-}: {
-  n: number
-  d: number
-  pinned: Set<number>
-  toggle: (word: Vertex) => void
-  busy: boolean
-}) {
-  const conflict = pinned.has(1) && pinned.has(2)
-  return (
-    <details>
-      <summary>Edge clause</summary>
-      <figure className="sat-demo" data-conflict={conflict}>
-        <div className="sat-edge">
-          {[1, 2].map((id) => {
-            const word = vertexFromId(id, n, d)
-            return (
-              <button
-                key={id}
-                aria-label={'Select vertex ' + id}
-                aria-pressed={pinned.has(id)}
-                disabled={busy}
-                onClick={() => toggle(word)}
-                title={'(' + word.join(', ') + ')'}
-              >
-                <span>
-                  x<sub>{id}</sub>
-                </span>
-                <code>({d > 4 ? [0, '…', word.at(-1)].join(',') : word.join(',')})</code>
-              </button>
-            )
-          })}
-          <span className="sat-logic">¬x₁ ∨ ¬x₂</span>
-        </div>
-        <figcaption className="sat-clause-state" role="status">
-          {conflict
-            ? 'Both endpoints are pinned. The clause fails.'
-            : pinned.has(1)
-              ? 'Pinning x₁ forces x₂ to be false.'
-              : pinned.has(2)
-                ? 'Pinning x₂ forces x₁ to be false.'
-                : 'At most one endpoint can belong to the set.'}
-        </figcaption>
-      </figure>
-    </details>
-  )
+function methodLabel({ method, result }: CheckOutcome, custom: boolean) {
+  const set = custom ? 'your set' : 'the known construction'
+  switch (method) {
+    case 'construction':
+      return `Verified ${set} without a search.`
+    case 'translated':
+      return `Verified a translation of ${set} that includes every pin.`
+    case 'file':
+      return result.status === 'unsat'
+        ? 'Replayed the uploaded proof.'
+        : 'Verified the uploaded witness.'
+    case 'direct':
+      return result.status === 'unknown'
+        ? 'Search unavailable.'
+        : 'Resolved directly without a search.'
+    case 'search':
+      return `Local search visited ${count(result.nodes)} ${result.nodes === 1 ? 'node' : 'nodes'}.`
+  }
 }
 
 function explain(problem: Problem, result: Result) {
@@ -80,7 +45,7 @@ function explain(problem: Problem, result: Result) {
   if (result.status === 'unknown') return result.reason
   if (result.status === 'sat') {
     if (result.vertices.length === 1) return 'Verified a single vertex.'
-    return `Verified ${count(result.vertices.length)} distinct vertices with no edges between them.${pinned?.length ? ' All pins are included.' : ''}`
+    return `The set contains ${count(result.vertices.length)} distinct vertices with no edges between them.`
   }
   const proof = result.proof
   switch (proof.kind) {
@@ -97,14 +62,21 @@ function explain(problem: Problem, result: Result) {
         Array.isArray(proof.steps[0]) &&
         !proof.steps[0].length
       ) {
-        return 'Every remaining vertex touches a pin. To check whether a larger set exists, unpin these vertices and try the same target.'
+        return 'Every remaining vertex touches a pin. This set is maximal. A larger set could still exist with different vertices.'
       }
-      return `The checker replayed ${count(proof.steps.length)} search ${proof.steps.length === 1 ? 'node' : 'nodes'}. Each branch ends with too few cliques to reach the target. At most one vertex fits in each clique.`
+      return 'Each branch ends with too few cliques to reach the target. At most one vertex fits in each clique.'
   }
 }
 
-function Outcome({ problem, result, onOpen }: CheckedResult & Pick<VerifyProps, 'onOpen'>) {
+function Outcome({
+  outcome,
+  onOpen,
+  custom,
+  available,
+}: { outcome: CheckOutcome; available?: number } & Pick<VerifyProps, 'onOpen' | 'custom'>) {
+  const { problem, result } = outcome
   const { n, d, k, pinned } = problem
+  const knownMeetsTarget = !pinned?.length && available !== undefined && available >= k
   const title =
     result.status === 'sat'
       ? 'SAT'
@@ -115,12 +87,31 @@ function Outcome({ problem, result, onOpen }: CheckedResult & Pick<VerifyProps, 
           : 'UNSAT'
   return (
     <div className="sat-outcome" data-result={result.status}>
-      <h3>{title}</h3>
-      <p>{explain(problem, result)}</p>
+      <h2>{title}</h2>
+      <p>
+        {methodLabel(outcome, custom)}{' '}
+        {outcome.method === 'search' && result.status === 'unknown' && knownMeetsTarget ? (
+          <>
+            The search reached its limit. <strong>Verify set</strong> checks the existing{' '}
+            {count(available)}-vertex set separately.
+          </>
+        ) : (
+          explain(problem, result)
+        )}
+      </p>
       {result.status !== 'unknown' && (
         <div className="sat-actions">
           {result.status === 'sat' && (
-            <button className="link-btn" onClick={() => onOpen(n, d, result.vertices)}>
+            <button
+              className="link-btn"
+              onClick={() =>
+                onOpen(
+                  n,
+                  d,
+                  outcome.method === 'construction' && !custom ? undefined : result.vertices,
+                )
+              }
+            >
               Show on graph
             </button>
           )}
@@ -148,12 +139,22 @@ export default function Verify(props: VerifyProps) {
   const { words: loaded, checked, retry } = useConstruction(bound, !supplied)
   const words = supplied ?? loaded
   const vertices = words?.vertices
-  const [fixed, setFixed] = useState<Vertex>(() => Array(Math.max(0, d - 2)).fill(0))
+  const custom = props.custom && bound === props.initial
   // Paged sets have a known size even when their vertices aren't materialized.
   const initialTarget = (props.current?.size ?? props.initial.size) || 1
   const [target, setTarget] = useState(String(initialTarget))
-  const [pinned, setPinned] = useState<Vertex[]>([])
-  const [result, setResult] = useState<Result>()
+  const [pinText, setPinText] = useState('')
+  const { pinned, pinError } = useMemo(() => {
+    try {
+      return { pinned: parsePins(pinText, n, d) }
+    } catch (error) {
+      return {
+        pinned: [],
+        pinError: error instanceof Error ? error.message : 'Invalid coordinates.',
+      }
+    }
+  }, [pinText, n, d])
+  const [outcome, setOutcome] = useState<CheckOutcome>()
   const { task, run, cancel } = useWorkerTask()
   const busy = task !== null
   const [error, setError] = useState('')
@@ -162,83 +163,47 @@ export default function Verify(props: VerifyProps) {
   const k = Number(target)
   const valid = Number.isSafeInteger(k) && k > 0
   const problem = { n, d, k, pinned }
-  const stats = useMemo(() => (valid ? estimate(n, d, k, pinned) : null), [n, d, k, pinned, valid])
-  const pinnedIds = useMemo(() => new Set(pinned.map((v) => vertexId(v, n))), [pinned, n])
-  const witness = useMemo(
-    () => (result?.status === 'sat' ? wordSet([result.vertices]) : undefined),
-    [result],
+  const stats = useMemo(
+    () => (valid && !pinError ? estimate(n, d, k, pinned) : undefined),
+    [n, d, k, pinned, pinError, valid],
   )
-  const allPinned =
-    !!vertices?.length &&
-    (vertices === pinned ||
-      (pinned.length >= vertices.length && vertices.every((v) => pinnedIds.has(vertexId(v, n)))))
+  const canSearch = n ** d <= MAX_SEARCH_VERTICES
   const pending = !words && !checked
+  const report = useRef<HTMLDivElement>(null)
 
   function reset() {
-    setResult(undefined)
+    setOutcome(undefined)
     setError('')
   }
 
-  function pins(next: Vertex[]) {
-    setPinned(next)
+  function changePins(text: string) {
+    setPinText(text)
     reset()
-  }
-
-  function toggleSet(on: boolean) {
-    if (!vertices) return
-    if (on) {
-      pins(
-        pinned.length
-          ? [...pinned, ...vertices.filter((v) => !pinnedIds.has(vertexId(v, n)))]
-          : vertices,
-      )
-    } else {
-      const ids = new Set(vertices.map((v) => vertexId(v, n)))
-      pins(pinned.filter((v) => !ids.has(vertexId(v, n))))
-    }
-  }
-
-  function toggle(word: Vertex) {
-    const id = vertexId(word, n)
-    setFixed(word.slice(2))
-    pins(pinnedIds.has(id) ? pinned.filter((v) => vertexId(v, n) !== id) : [...pinned, word])
   }
 
   function changeGraph(nextN: number, nextD: number) {
     const next = boundFor(nextN, nextD)
     setBound(next)
-    setFixed(Array(Math.max(0, nextD - 2)).fill(0))
-    pins([])
+    changePins('')
     setTarget(String(next === props.initial ? initialTarget : next.size))
   }
 
-  function check(file?: File) {
+  function check(request: CheckRequest) {
     reset()
-    const request: CheckRequest = { problem, file }
-    if (!file && vertices && vertices.length >= k) {
-      request.candidate = vertices
-    } else if (!file && !pinned.length) {
-      request.catalogBase = new URL(import.meta.env.BASE_URL, document.baseURI).href
-    }
     run<CheckRequest, CheckResponse>({
-      name: 'check',
+      name: request.mode,
       start: () =>
         new Worker(new URL('../sat/solver.worker.ts', import.meta.url), { type: 'module' }),
       request,
       complete(data) {
+        requestAnimationFrame(() => report.current?.scrollIntoView({ block: 'nearest' }))
         if ('error' in data) return setError(data.error)
-        if (file) {
+        if (data.method === 'file') {
           setBound(boundFor(data.problem.n, data.problem.d))
-          setFixed(
-            (
-              data.problem.pinned?.[0] ??
-              (data.result.status === 'sat' ? data.result.vertices[0] : null)
-            )?.slice(2) ?? Array(Math.max(0, data.problem.d - 2)).fill(0),
-          )
           setTarget(String(data.problem.k))
-          setPinned(data.problem.pinned ?? [])
+          setPinText(formatVertices(data.problem.pinned ?? []))
         }
-        setResult(data.result)
+        setOutcome(data)
       },
       failed: () => setError('The checker stopped before reaching a result.'),
     })
@@ -261,177 +226,174 @@ export default function Verify(props: VerifyProps) {
 
   return (
     <main className="reference sat-page">
-      <PinBoard
-        key={n + '-' + d}
-        problem={problem}
-        fixed={fixed}
-        setFixed={setFixed}
-        words={witness ?? words}
-        loading={pending && !witness}
-        toggle={toggle}
-        clear={() => pins([])}
-        busy={busy}
-      />
-      <section className="sat-problem">
-        <h1 className="sat-query">
-          {pinned.length ? (
-            <>
-              |<i>S</i>| ≥ <span>{valid ? count(k) : 'k'}</span> with {count(pinned.length)}{' '}
-              {pinned.length === 1 ? 'pin' : 'pins'}?
-            </>
-          ) : (
-            <>
-              Is <i>α</i>(<Power n={n} d={d} />) ≥ <span>{valid ? count(k) : 'k'}</span>?
-            </>
-          )}
-        </h1>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (valid && !busy && !pending) check()
-          }}
-        >
-          <div className="sat-controls">
-            <Selector
-              label="Cycle length"
-              value={n}
-              options={cycles}
-              set={(x) => changeGraph(x, d)}
-              disabled={busy}
-            />
-            <Selector
-              label="Power"
-              value={d}
-              options={powers}
-              set={(x) => changeGraph(n, x)}
-              disabled={busy}
-            />
-            <label className="lookup-select">
-              Target <i>k</i>
-              <input
-                disabled={busy}
-                type="number"
-                className={target.length > 6 ? 'field wide' : 'field'}
-                value={target}
-                min="1"
-                required
-                onChange={(e) => {
-                  setTarget(e.target.value)
-                  reset()
-                }}
-              />
-            </label>
-          </div>
-          <div className="sat-pins">
-            {!!vertices?.length && (
-              <label className="sat-pin">
-                <input
-                  type="checkbox"
-                  checked={allPinned}
-                  disabled={busy}
-                  onChange={(e) => toggleSet(e.target.checked)}
-                />
-                Pin all {count(vertices.length)} original vertices
-              </label>
-            )}
-            {checked && !words && (
-              <span role="alert">
-                Could not load the set.{' '}
-                <button type="button" className="link-btn" onClick={retry}>
-                  Try again
-                </button>
-              </span>
-            )}
-          </div>
-          <div className="sat-actions">
-            <button className="btn primary" disabled={!valid || busy || pending} type="submit">
-              {task === 'check' ? 'Checking…' : 'Check target'}
-            </button>
-            <button
-              type="button"
-              className="link-btn"
-              disabled={busy}
-              title="Open a JSON witness or proof, SAT model or coordinate list"
-              onClick={() => upload.current?.click()}
-            >
-              Load result
-            </button>
-            {task === 'check' && (
-              <button type="button" className="link-btn" onClick={cancel}>
-                Cancel
-              </button>
-            )}
-            <input
-              ref={upload}
-              hidden
-              type="file"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) check(file)
-                e.target.value = ''
-              }}
-            />
-          </div>
-        </form>
-        <div className="sat-report" aria-live="polite">
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : result ? (
-            <Outcome problem={problem} result={result} onOpen={props.onOpen} />
-          ) : n ** d > MAX_SEARCH_VERTICES ? (
-            <p className="sat-help">
-              Local search is limited to {count(MAX_SEARCH_VERTICES)} vertices. You can still check
-              a witness or load a proof.
-            </p>
-          ) : null}
-        </div>
-      </section>
-      <section className="sat-encoding">
-        <h2>SAT encoding</h2>
-        {stats ? (
+      <h1 className="sat-query">
+        {pinned.length ? (
           <>
-            <dl className="sat-stats">
-              <div>
-                <dt>Variables</dt>
-                <dd>{count(stats.variables)}</dd>
-              </div>
-              <div>
-                <dt>Edge clauses</dt>
-                <dd>{count(stats.edges)}</dd>
-              </div>
-              <div>
-                <dt>Cardinality clauses</dt>
-                <dd>{count(stats.counterClauses)}</dd>
-              </div>
-              {!!pinned.length && (
-                <div>
-                  <dt>Pinned vertices</dt>
-                  <dd>{count(pinned.length)}</dd>
-                </div>
-              )}
-              <div>
-                <dt>Total clauses</dt>
-                <dd>{count(stats.clauses)}</dd>
-              </div>
-            </dl>
-            {k > stats.vertices && (
-              <p>The target exceeds the graph order. The formula contains an empty clause.</p>
-            )}
-            <button className="link-btn" disabled={!stats.allowed || busy} onClick={exportCnf}>
-              <Download /> {task === 'export' ? 'Preparing CNF…' : 'Download DIMACS CNF'}
-            </button>
-            {task === 'export' && (
-              <button type="button" className="link-btn cancel-export" onClick={cancel}>
-                Cancel
-              </button>
-            )}
-            {stats.reason && <p className="sat-limit">{stats.reason}</p>}
+            Independent set of size ≥ <span>{valid ? count(k) : 'k'}</span> with{' '}
+            {count(pinned.length)} {pinned.length === 1 ? 'pin' : 'pins'}?
           </>
         ) : (
-          <p>Enter a positive whole number for the target.</p>
+          <>
+            Is <i>α</i>(<Power n={n} d={d} />) ≥ <span>{valid ? count(k) : 'k'}</span>?
+          </>
         )}
-        <EdgeClause n={n} d={d} pinned={pinnedIds} toggle={toggle} busy={busy} />
+      </h1>
+      <div className="sat-controls">
+        <Selector
+          label="Cycle length"
+          value={n}
+          options={cycles}
+          set={(x) => changeGraph(x, d)}
+          disabled={busy}
+        />
+        <Selector
+          label="Power"
+          value={d}
+          options={powers}
+          set={(x) => changeGraph(n, x)}
+          disabled={busy}
+        />
+        <label className="lookup-select">
+          Target <i>k</i>
+          <input
+            disabled={busy}
+            type="number"
+            className={target.length > 6 ? 'field wide' : 'field'}
+            value={target}
+            min="1"
+            required
+            onChange={(e) => {
+              setTarget(e.target.value)
+              reset()
+            }}
+          />
+        </label>
+      </div>
+      <div className="sat-actions">
+        <button className="btn primary" disabled={!stats?.allowed || busy} onClick={exportCnf}>
+          <Download /> {task === 'export' ? 'Preparing CNF…' : 'Download DIMACS CNF'}
+        </button>
+        <button
+          className="link-btn"
+          disabled={busy || !!pinError}
+          title="Open a JSON witness or proof, SAT model or coordinate list"
+          onClick={() => upload.current?.click()}
+        >
+          <Upload /> {task === 'file' ? 'Verifying…' : 'Load result'}
+        </button>
+        <input
+          ref={upload}
+          hidden
+          type="file"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) check({ mode: 'file', problem, file })
+            e.target.value = ''
+          }}
+        />
+        {busy && (
+          <button className="link-btn" onClick={cancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+      {!valid && <p role="alert">Enter a positive whole number for the target.</p>}
+      {stats?.reason && <p className="sat-limit">{stats.reason}</p>}
+      {stats && k > stats.vertices && (
+        <p className="sat-limit">
+          The target exceeds the graph order. The formula contains an empty clause.
+        </p>
+      )}
+
+      <dl className="sat-stats">
+        <div>
+          <dt>Vertices</dt>
+          <dd>{count(n ** d)}</dd>
+        </div>
+        <div>
+          <dt>Variables</dt>
+          <dd>{stats ? amount(stats.variables) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Clauses</dt>
+          <dd>{stats ? amount(stats.clauses) : '—'}</dd>
+        </div>
+      </dl>
+      <section className="sat-checks" aria-label="Local checks">
+        <div>
+          <span>{custom ? 'Your set' : 'Known construction'}</span>
+          <span>
+            {pending ? 'Loading…' : !words ? 'Unavailable' : count(words.size) + ' vertices'}
+          </span>
+          {checked && !words ? (
+            <button className="link-btn" onClick={retry}>
+              Try again
+            </button>
+          ) : words && words.size < k ? (
+            <span className="check-limit">Below target</span>
+          ) : words && !vertices ? (
+            <span className="check-limit">Too large to verify</span>
+          ) : (
+            <button
+              className="link-btn"
+              disabled={busy || !stats || !vertices?.length}
+              onClick={() => vertices && check({ mode: 'verify', problem, candidate: vertices })}
+            >
+              {task === 'verify' ? 'Verifying…' : 'Verify set'}
+            </button>
+          )}
+        </div>
+        <div>
+          <span>{canSearch ? 'Bounded search' : 'Direct checks'}</span>
+          <span>
+            {canSearch ? count(searchNodeLimit(n ** d)) + ' nodes max.' : 'Pins and bounds only'}
+          </span>
+          <button
+            className="link-btn"
+            disabled={busy || !stats}
+            onClick={() => check({ mode: 'search', problem })}
+          >
+            {task === 'search'
+              ? canSearch
+                ? 'Searching…'
+                : 'Checking…'
+              : canSearch
+                ? 'Run search'
+                : 'Check'}
+          </button>
+        </div>
+        {!canSearch && (
+          <p className="sat-limit">
+            Local search is limited to {count(MAX_SEARCH_VERTICES)} vertices.
+          </p>
+        )}
       </section>
+      <div ref={report} className="sat-report" aria-live="polite">
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          outcome && (
+            <Outcome
+              outcome={outcome}
+              available={vertices?.length}
+              custom={custom}
+              onOpen={props.onOpen}
+            />
+          )
+        )}
+      </div>
+      <Constraints
+        n={n}
+        d={d}
+        vertices={vertices}
+        custom={custom}
+        pinned={pinned}
+        text={pinText}
+        error={pinError}
+        onChange={changePins}
+        busy={busy}
+      />
+      <EncodingDetails n={n} d={d} stats={stats} pins={pinned.length} />
     </main>
   )
 }

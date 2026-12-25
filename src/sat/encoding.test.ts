@@ -6,6 +6,7 @@ import {
   MAX_IMPORT_BYTES,
   maxImportVertices,
   parseWitness,
+  parsePins,
   vertexFromId,
   vertexId,
 } from './encoding'
@@ -23,6 +24,18 @@ function readClauses(cnf: string) {
 }
 
 describe('DIMACS encoding', () => {
+  it('accepts adjacent pins across layers while rejecting malformed and repeated tuples', () => {
+    expect(parsePins('  \r\n', 7, 4)).toEqual([])
+    expect(parsePins('(0, 0, 0, 0)\n0 0 0 1\n', 7, 4)).toEqual([
+      [0, 0, 0, 0],
+      [0, 0, 0, 1],
+    ])
+    expect(parsePins('10\n1', 11, 1)).toEqual([[10], [1]])
+    expect(() => parsePins('0 1\n\n0 1', 7, 2)).toThrow(/Row 3.*already pinned/)
+    expect(() => parsePins('0 3\n7 2', 7, 2)).toThrow(/Row 2.*0 through 6/)
+    expect(() => parsePins('1 0', 5, 3)).toThrow(/3 integer coordinates/)
+  })
+
   it('numbers the vertices lexicographically starting at 1', () => {
     expect(vertexId([0, 0], 7)).toBe(1)
     expect(vertexId([1, 2], 7)).toBe(10)

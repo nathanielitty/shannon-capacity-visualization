@@ -27,7 +27,6 @@
 .paper-network.tracing path {
   opacity: 0.17;
 }
-.paper-network path.conflict,
 .paper-network.tracing .incident {
   stroke: var(--accent);
   stroke-width: 1.65;
@@ -224,8 +223,7 @@
     font-size: 0;
     width: 40%;
   }
-  .dense .paper-vertices button.tracked:after,
-  .dense .paper-vertices button[aria-pressed='true']:focus:after {
+  .dense .paper-vertices button.tracked:after {
     content: attr(data-coordinates);
     position: absolute;
     bottom: 95%;

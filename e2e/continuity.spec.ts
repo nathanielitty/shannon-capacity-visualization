@@ -94,15 +94,15 @@ test('cancelling a pending check cannot display a stale result', async ({ page }
     { times: 1 },
   )
   const started = page.waitForEvent('worker', (worker) => worker.url().includes('solver.worker-'))
-  await button(page, 'Check target').click()
+  await button(page, 'Verify set').click()
   const worker = await started
   const stopped = worker.waitForEvent('close')
   await button(page, 'Cancel').click()
   await stopped
-  await expect(button(page, 'Check target')).toBeEnabled()
+  await expect(button(page, 'Verify set')).toBeEnabled()
   await expect(page.locator('.sat-outcome')).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Power' }).selectOption('3')
-  await button(page, 'Check target').click()
+  await button(page, 'Verify set').click()
   await expect(page.locator('.sat-outcome')).toContainText('33 distinct vertices')
 })
 

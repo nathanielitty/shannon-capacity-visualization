@@ -8,7 +8,6 @@ const worker = {
 }
 const fetchCatalog = vi.fn<typeof fetch>()
 const problem = { n: 7, d: 4, k: 108 }
-const catalogBase = 'https://example.org/atlas/'
 
 beforeAll(async () => {
   vi.stubGlobal('self', worker)
@@ -29,22 +28,28 @@ async function send(request: CheckRequest): Promise<CheckResponse> {
 
 function upload(saved: unknown) {
   const file = new File([JSON.stringify(saved)], 'certificate.json')
-  return send({ problem, catalogBase, file })
+  return send({ mode: 'file', problem, file })
 }
 
 describe('decision worker', () => {
-  it('loads catalog data relative to the page and rechecks its vertices', async () => {
-    const data = await readFile('public/constructions/7-4.txt', 'utf8')
-    fetchCatalog.mockResolvedValueOnce(new Response(data))
-    const checked = await send({ problem, catalogBase })
-    expect(fetchCatalog).toHaveBeenCalledWith(catalogBase + 'constructions/7-4.txt')
-    expect(checked).toMatchObject({ problem, result: { status: 'sat', nodes: 0 } })
-    if ('error' in checked || checked.result.status !== 'sat') throw new Error('Expected SAT')
-    expect(checked.result.vertices).toHaveLength(108)
-
-    // Correct row count and syntax are insufficient to certify a witness.
-    fetchCatalog.mockResolvedValueOnce(new Response('0 0 0 0\n'.repeat(108)))
-    expect(await send({ problem, catalogBase })).toHaveProperty('error')
+  it('verifies the exact supplied set without fetching or searching', async () => {
+    const small = { ...problem, k: 2 }
+    const candidate = [
+      [0, 0, 0, 0],
+      [2, 0, 0, 0],
+    ]
+    const checked = await send({ mode: 'verify', problem: small, candidate })
+    expect(checked).toMatchObject({
+      method: 'construction',
+      result: { status: 'sat', nodes: 0, vertices: candidate },
+    })
+    expect(
+      await send({ mode: 'verify', problem: small, candidate: [candidate[0], candidate[0]] }),
+    ).toHaveProperty('error')
+    expect(
+      await send({ mode: 'verify', problem: small, candidate: [[7, 0, 0, 0], candidate[1]] }),
+    ).toHaveProperty('error')
+    expect(fetchCatalog).not.toHaveBeenCalled()
   })
 
   it('checks translated witnesses and distinguishes a maximal set from a maximum', async () => {
@@ -55,34 +60,46 @@ describe('decision worker', () => {
       .map((row) => row.split(' ').map(Number))
     const origin = [0, 0, 0, 0]
     expect(candidate).not.toContainEqual(origin)
-    const shifted = await send({ problem: { ...problem, pinned: [origin] }, candidate })
+    const shifted = await send({
+      mode: 'verify',
+      problem: { ...problem, pinned: [origin] },
+      candidate,
+    })
     expect(shifted).toMatchObject({
+      method: 'translated',
       result: { status: 'sat', vertices: expect.arrayContaining([origin]) },
     })
-    expect(await upload(shifted)).toEqual(shifted)
+    expect(await upload(shifted)).toEqual({ ...shifted, method: 'file' })
+    const adjacent = { ...problem, pinned: [origin, [0, 0, 0, 1]] }
+    expect(await send({ mode: 'verify', problem: adjacent, candidate })).toHaveProperty('error')
+    expect(await send({ mode: 'search', problem: adjacent })).toMatchObject({
+      method: 'direct',
+      result: { status: 'unsat', proof: { kind: 'conflict' } },
+    })
 
     const larger = { ...problem, k: 109 }
-    const proof = await send({ problem: { ...larger, pinned: candidate } })
-    expect(proof).toMatchObject({ result: { status: 'unsat', proof: { kind: 'tree' } } })
-    expect(await upload(proof)).toEqual(proof)
-    expect(await send({ problem: larger })).toMatchObject({ result: { status: 'unknown' } })
+    const proof = await send({ mode: 'search', problem: { ...larger, pinned: candidate } })
+    expect(proof).toMatchObject({
+      method: 'search',
+      result: { status: 'unsat', proof: { kind: 'tree' } },
+    })
+    expect(await upload(proof)).toEqual({ ...proof, method: 'file' })
+    expect(await send({ mode: 'search', problem: larger })).toMatchObject({
+      result: { status: 'unknown' },
+    })
   })
 
-  it('falls back to a bounded decision when the catalog is offline', async () => {
-    fetchCatalog.mockRejectedValueOnce(new Error('offline'))
-    const checked = await send({ problem: { ...problem, k: 1 }, catalogBase })
-    expect(checked).toMatchObject({ result: { status: 'sat', vertices: [[0, 0, 0, 0]] } })
-    fetchCatalog.mockResolvedValueOnce(new Response('', { status: 404 }))
-    expect(await send({ problem, catalogBase })).toMatchObject({ result: { status: 'unknown' } })
-  })
-
-  it('never substitutes catalog data for candidates or pins', async () => {
-    const small = { ...problem, k: 1 }
-    expect(await send({ problem: small, candidate: [[7, 0, 0, 0]], catalogBase })).toHaveProperty(
-      'error',
-    )
+  it('searches without a catalog lookup and distinguishes shortcuts from branching', async () => {
+    const target = { n: 5, d: 2, k: 5 }
+    const found = await send({ mode: 'search', problem: target })
+    expect(found).toMatchObject({ method: 'search', result: { status: 'sat' } })
+    expect(await send({ mode: 'search', problem: { ...target, k: 6 } })).toMatchObject({
+      method: 'direct',
+      result: { status: 'unsat', nodes: 0, proof: { kind: 'slices' } },
+    })
     const pinned = [[2, 1, 4, 3]]
-    expect(await send({ problem: { ...small, pinned }, catalogBase })).toMatchObject({
+    expect(await send({ mode: 'search', problem: { ...problem, k: 1, pinned } })).toMatchObject({
+      method: 'direct',
       result: { status: 'sat', vertices: pinned },
     })
     expect(fetchCatalog).not.toHaveBeenCalled()
@@ -92,8 +109,12 @@ describe('decision worker', () => {
     const saved = { n: 5, d: 1, k: 2, pinned: [[2]] }
     const result = { status: 'sat', nodes: 0, vertices: [[0], [2]] }
     expect(
-      await upload({ problem: { ...saved, catalogBase }, result: { ...result, note: 'extra' } }),
-    ).toEqual({ problem: saved, result })
+      await upload({
+        method: 'search',
+        problem: { ...saved, note: 'extra' },
+        result: { ...result, note: 'extra' },
+      }),
+    ).toEqual({ method: 'file', problem: saved, result })
     expect(await upload({ problem: { ...saved, pinned: [[1]] }, result })).toHaveProperty('error')
     expect(
       await upload({ problem: saved, result: { status: 'unknown', nodes: 0 } }),
@@ -130,9 +151,9 @@ describe('decision worker', () => {
       },
     ]
     for (const problem of cases) {
-      const checked = await send({ problem })
+      const checked = await send({ mode: 'search', problem })
       expect(checked).toMatchObject({ result: { status: 'unsat' } })
-      expect(await upload(checked)).toEqual(checked)
+      expect(await upload(checked)).toEqual({ ...checked, method: 'file' })
     }
     expect(fetchCatalog).not.toHaveBeenCalled()
   })

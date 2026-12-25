@@ -133,7 +133,7 @@ export default function App() {
     setRoute(route())
   }
 
-  function onOpen(n: number, d: number, vertices: Vertex[]) {
+  function onOpen(n: number, d: number, vertices?: Vertex[]) {
     choose(n, d, vertices)
     window.scrollTo(0, 0)
   }
@@ -191,6 +191,7 @@ export default function App() {
         <Verify
           key={satBound.n + '-' + satBound.d}
           initial={own ? bound : satBound}
+          custom={!!own}
           current={edited ?? (satBound === bound ? words : undefined)}
           onOpen={onOpen}
         />

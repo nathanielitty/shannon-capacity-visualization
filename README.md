@@ -28,7 +28,7 @@ Open the local URL printed by Vite. The app runs in the browser. It needs no ser
 
 1. **Follow a square across a boundary.** Open the five-cycle at power two. In Graph, select 34. The four cells labeled 5 light up in two pieces, one at the top and one at the bottom. The graph and numbering follow [Mathew and Östergård, Figure 1](https://arxiv.org/pdf/1504.01472#page=3). Use the arrow keys to follow coordinates across either boundary and Enter to inspect a vertex.
 2. **Find a conflict in another layer.** In the seven-cycle at power three, select layer 0. Try vertex 50. The graph shows no selected neighbor in this layer, but the inspector finds three elsewhere. Switch to Table to see the box from (5, 6, 6) wrap into plane 0.
-3. **Prove a maximum.** Open the **SAT** tab and choose cycle length 5 and power 2. Leave the pins off. Target 5 gives a witness. Target 6 gives an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
+3. **Prove a maximum.** Open the **SAT** tab and choose cycle length 5 and power 2. Leave the pins off. Choose **Verify set** at target 5 for a witness. Change the target to 6 and choose **Run search** for an UNSAT proof. Save either result as JSON and use **Load result** to check it again. A proof with pins only rules out extensions that keep those vertices.
 
 ## Choosing a view
 
@@ -60,11 +60,15 @@ Maintainers should accept a new bound only after obtaining the full set, checkin
 
 ## SAT and proof formats
 
-[Open SAT](https://shannon-capacity-visualization.pages.dev/#sat) to try $C_7^4$ with a target of 108. If you chose a graph or edited a set first, SAT uses that choice. Click a vertex to pin it. Every solution must include the red vertices, even when you switch layers.
+[Open SAT](https://shannon-capacity-visualization.pages.dev/#sat) to try $C_7^4$ with a target of 108. Choosing a graph or editing a set first carries that choice into SAT.
 
-On the starting layer, pin 00 and choose **Check target**. The checker can translate the 108-word set to include that vertex. Now pin 10 as well. The two pins share an edge, so the checker can prove **UNSAT with these pins**. Clear the pins to ask about the graph without that restriction.
+- **Download DIMACS CNF** exports the current graph, target and pins as a SAT instance. **Load result** checks a solver model, a list of codewords or a saved JSON certificate.
+- **Verify set** checks the known construction or your edited set. With pins on small graphs, the checker can translate the set modulo the cycle length to include them. It reports when it used a translation. A failed match leaves the question open.
+- **Run search** starts an independent, bounded search on the graph. It can reach its limit even when a known construction meets the target. The result shows how many search nodes it visited, or explains which direct check settled the question.
 
-![Two adjacent pins on the starting layer of the fourth power of the seven-cycle](docs/sat.png)
+![Verifying the known 108-word construction for the fourth power of the seven-cycle](docs/sat.png)
+
+Under **Additional constraints**, pin individual vertices by entering one full coordinate tuple per line. For example, enter `0 0 0 0` and `0 0 0 1` on separate lines. **Run search** finds that these two vertices share an edge, so the result is **UNSAT with these pins**. You can also pin all 108 vertices and raise the target to 109. Ruling out an extension proves this set is maximal. A different 109-word set could still exist.
 
 The DIMACS export numbers vertices from 1 in lexicographic order. For a tuple $(a_1,\ldots,a_d)$, the variable is $1+\sum_i a_i n^{d-i}$. Each edge contributes a clause $\neg x_i\lor\neg x_j$. Unit clauses fix pins. A sequential counter requires at least $k$ selected vertices. Export is limited to 1,200,000 clauses.
 
@@ -72,7 +76,7 @@ Load a DIMACS solver model using lines starting with `v`. The **SAT** tab checks
 
 Saved JSON witnesses and proofs have a 12 MiB file limit. The vertex limits also apply to JSON witnesses and pins. A saved file includes the graph, target and pins, so opening it restores the problem it certifies.
 
-The solver checks available witnesses and simple bounds before searching. It can settle a problem from the pins alone even on large graphs. The search and proof checker handle graphs with up to 2,401 vertices. The search budget decreases with graph size, from at most 20,000 nodes to 20 nodes on $C_7^4$. If the search reaches its limit without a witness or proof, the result is **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
+A slice bound or a check of the pins can settle a problem directly, even on large graphs. Branching and search tree replay support graphs with up to 2,401 vertices. The search budget decreases with graph size, from at most 20,000 nodes to 20 nodes on $C_7^4$. If the search reaches its limit without a witness or proof, the result is **Undecided**. The built-in UNSAT certificates use adjacent-slice bounds, conflicting pins, or a search tree with clique covers. These are graph-specific JSON certificates. The [checker](src/sat/proof.ts) replays them independently of the [search](src/sat/solve.ts). The app does not check DRAT or LRAT files.
 
 ## Development
 
